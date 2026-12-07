@@ -221,6 +221,10 @@ audio{width:100%;height:34px;margin-top:6px}
 .cal-top h1 em{font-style:normal;color:var(--coral)}
 .cal-top .ctl{display:flex;gap:8px;align-items:center}
 .cal-top select{width:auto}
+.cal-tip{display:flex;flex-direction:column;gap:6px;padding:14px 18px;margin:-12px 0 20px;border-radius:14px;
+  background:linear-gradient(110deg,#FFF1E8,#F7EEFB);border:1px solid var(--coral-2);font-size:12.5px;line-height:1.7;color:#6B584E}
+.cal-tip b{font-family:var(--serif);font-size:14px;color:var(--coral)}
+.cal-tip em{font-style:normal;font-size:11.5px;color:#9A8278}
 .month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start}
 @media(max-width:980px){.month-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.month-grid{grid-template-columns:1fr}}
@@ -461,7 +465,7 @@ input[type=file]::file-selector-button:hover{border-color:var(--coral);color:var
 
 @media print{
   body{background:#fff!important}
-  .stardust,.cal-top,.sidebar{display:none!important}
+  .stardust,.cal-top,.sidebar,.cal-tip,.cal-options,.cal-wrap>p.hint{display:none!important}
   .cal-wrap{padding:0;max-width:none}
   .month-grid{display:block}
   .month-card{width:100%;page-break-after:always;break-after:page;box-shadow:none;border:1px solid #ddd;margin-bottom:0;border-radius:12px}
