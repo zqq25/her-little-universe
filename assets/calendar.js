@@ -519,24 +519,50 @@
     const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
       (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
+    function dataUrlToFile(dataUrl, name) {
+      const parts = String(dataUrl).split(','), mime = /data:([^;]+)/.exec(parts[0]);
+      const bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+      for (let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+      return new File([arr], name, { type: mime ? mime[1] : 'image/jpeg' });
+    }
+    async function savePageImage(i) {
+      const file = dataUrlToFile(currentPages[i], currentBaseName + '-第' + (i+1) + '页.jpg');
+      G.toast('正在准备第 ' + (i+1) + ' 页…');
+      if (navigator.canShare && navigator.canShare({ files:[file] })) {
+        try {
+          await navigator.share({ files:[file], title:file.name });
+          G.toast('选择「存储到照片 / 存储到文件」即可 ♡'); return;
+        } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(file), a = document.createElement('a');
+      a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      G.toast(isWeChat ? '微信里若没下载，请点右上角「…」在浏览器中打开' : '已开始下载第 ' + (i+1) + ' 页');
+    }
+    let currentPages = [], currentBaseName = '';
     function openPdfView(blob, filename, pages) {
       const url = URL.createObjectURL(blob);
+      currentPages = pages;
+      currentBaseName = filename.replace(/\.pdf$/i,'');
       $('pdfPages').innerHTML = pages.map((src,i) =>
-        '<img src="' + src + '" alt="第 ' + (i+1) + ' 页">').join('');
+        '<div class="pdf-page"><img src="' + src + '" alt="第 ' + (i+1) + ' 页">' +
+        '<button class="save-page" data-save="' + i + '">保存第 ' + (i+1) + ' 页为图片</button></div>').join('');
+      $('pdfPages').querySelectorAll('[data-save]').forEach(b =>
+        b.onclick = () => savePageImage(Number(b.dataset.save)));
       $('pdfLink').href = url;
       $('pdfLink').setAttribute('download', filename);
       $('pdfViewHint').innerHTML = isWeChat
-        ? '微信内置浏览器常常不允许直接保存文件。<b>请先点右上角「…」→「在浏览器中打开」</b>，再回来生成；也可以长按下面的每页图片保存到相册。'
-        : '点「系统分享」→ 存储到文件，或点「下载 PDF 文件」；如果没反应，长按下面的每页图片保存到相册。';
+        ? '预览图是页面内生成的内联图片，<b>微信里长按常常不弹出保存菜单</b>：请直接点每页下方的「保存为图片」，或点右上角「…」→「在浏览器中打开」后再长按。'
+        : '每页下方都有「保存为图片」按钮；也可点「系统分享」→ 存储到文件，或「下载 PDF 文件」。';
       $('pdfShare').onclick = async () => {
         const file = new File([blob],filename,{ type:'application/pdf' });
         G.toast('正在调起系统分享…');
         if (!navigator.canShare || !navigator.canShare({ files:[file] }))
-          return G.toast('这台设备不支持系统分享，请长按图片保存');
+          return G.toast('这台设备不支持系统分享，请点每页的「保存为图片」');
         try { await navigator.share({ files:[file], title:filename }); G.toast('选择「存储到文件」即可 ♡'); }
-        catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请长按图片保存'); }
+        catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请点每页的「保存为图片」'); }
       };
-      $('pdfLink').onclick = () => G.toast('若没有下载，请长按下面的图片保存');
+      $('pdfLink').onclick = () => G.toast('若没有下载，请点每页的「保存为图片」');
       $('pdfViewClose').onclick = () => { $('pdfView').classList.remove('open'); $('pdfPages').innerHTML = ''; };
       $('pdfView').classList.add('open');
     }

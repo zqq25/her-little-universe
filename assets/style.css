@@ -460,7 +460,13 @@ input[type=file]::file-selector-button:hover{border-color:var(--coral);color:var
 .pdf-view-inner h3{font-family:var(--serif);margin:0 0 6px}
 #pdfPages{flex:1;min-height:40vh;max-height:60vh;overflow-y:auto;border:1px solid var(--line);
   border-radius:10px;background:#F3EDE6;padding:10px;margin-top:10px;display:flex;flex-direction:column;gap:10px}
-#pdfPages img{width:100%;display:block;background:#fff;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+#pdfPages img{width:100%;display:block;background:#fff;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.08);
+  -webkit-touch-callout:default!important;-webkit-user-select:auto!important;user-select:auto!important;
+  pointer-events:auto!important}
+.pdf-page{background:#fff;border-radius:8px;padding:8px}
+.pdf-page .save-page{display:block;width:100%;margin-top:8px;border:1px solid var(--line);background:#FFF9F3;
+  border-radius:9px;padding:9px 12px;font-size:12px;color:var(--coral);font-weight:500}
+.pdf-page .save-page:active{background:#FCE8DD}
 .pdf-view-inner .row a{text-decoration:none}
 
 @media print{
