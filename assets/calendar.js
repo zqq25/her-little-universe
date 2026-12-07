@@ -316,84 +316,53 @@
       g.fillText('给她的礼物 · ' + (G.cfg.name||'亲爱的你') + ' · ' + year, x, y);
     }
     async function drawPortraitPage(g, m, d, W, H) {
-      const split = Math.round(W*.40), pad = Math.round(W*.05), color = SEASON_COLOR[SEASON(m)];
-      const x = split+pad, w = W-split-2*pad;
-      const im = await loadSrc(d.src);
-      g.save(); g.beginPath(); g.rect(0,0,split,H); g.clip();
-      if (im) {
-        const k = Math.max(split/im.width, H/im.height), dw = im.width*k, dh = im.height*k;
-        const dx = (split-dw)/2 + (d.x||0)/100*split, dy = (H-dh)/2 + (d.y||0)/100*H;
-        g.drawImage(im,dx,dy,dw,dh);
-      } else { g.fillStyle = '#EFE6DA'; g.fillRect(0,0,split,H); }
-      const grd = g.createLinearGradient(0,0,0,Math.round(H*.34));
-      grd.addColorStop(0,'rgba(18,16,22,.55)'); grd.addColorStop(1,'rgba(18,16,22,0)');
-      g.fillStyle = grd; g.fillRect(0,0,split,Math.round(H*.34));
+      const M = Math.round(W*.085), color = SEASON_COLOR[SEASON(m)], bar = Math.round(H*.007);
+      g.fillStyle = color; g.fillRect(0,0,W,bar); g.fillRect(0,H-bar,W,bar);
+      const pw = Math.round(W*.42), ph = Math.round(H*.48), px = M, py = Math.round(H*.26);
+      await drawPhotoBox(g,d,px,py,pw,ph);
+      const rx = M+pw+Math.round(W*.065), rw = W-M-rx;
       g.textAlign = 'left'; g.textBaseline = 'top';
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.font = Math.round(W*.017)+'px sans-serif';
-      g.fillText('给她的礼物',pad,Math.round(H*.045));
-      g.fillStyle = '#fff'; g.font = 'bold '+Math.round(W*.034)+'px "Songti SC","Noto Serif SC",serif';
-      g.fillText(SEASON_CN[SEASON(m)] + ' · ' + m + '月',pad,Math.round(H*.072));
-      g.fillStyle = 'rgba(255,255,255,.78)'; g.font = Math.round(W*.016)+'px "Songti SC",serif';
-      wrapLines(g,d.quote||QUOTES[m-1],split-pad*2).slice(0,2).forEach((ln,i) =>
-        g.fillText(ln,pad,Math.round(H*.115)+i*Math.round(W*.026)));
-      g.restore();
-
-      g.textBaseline = 'top'; g.textAlign = 'left';
-      g.fillStyle = color; g.font = 'bold '+Math.round(W*.078)+'px sans-serif';
-      g.fillText(String(m).padStart(2,'0'),x,Math.round(H*.05));
-      g.fillStyle = '#4A3A33'; g.font = 'bold '+Math.round(W*.022)+'px sans-serif';
-      g.fillText(EN[m-1],x+Math.round(W*.105),Math.round(H*.062));
+      g.fillStyle = color; g.font = 'bold '+Math.round(W*.042)+'px "Songti SC","Noto Serif SC",serif';
+      g.fillText(m + ' 月',rx,Math.round(H*.085));
       g.fillStyle = '#9A8278'; g.font = Math.round(W*.016)+'px sans-serif';
-      g.fillText(year+' · '+m+'月',x+Math.round(W*.105),Math.round(H*.062)+Math.round(W*.032));
-      g.fillText(SEASON_CN[SEASON(m)] + ' · ' + (G.cfg.name||'亲爱的你'),x,Math.round(H*.155));
+      g.fillText(EN[m-1],rx,Math.round(H*.085)+Math.round(W*.048));
+      const qy = Math.round(H*.085)+Math.round(W*.078);
+      drawQuote(g,d.quote||QUOTES[m-1],rx,qy,rw,Math.round(W*.021),3);
 
-      const cw = w/7, cy = Math.round(H*.225), font = Math.round(W*.026), rowH = Math.round(H*.072);
-      g.textAlign = 'center'; g.font = Math.round(W*.016)+'px sans-serif';
-      WD.forEach((t,i) => { g.fillStyle = '#9A8278'; g.fillText(t,x+cw*i+cw/2,cy); });
-      g.strokeStyle = '#E5DCD2'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x,cy+Math.round(H*.028)); g.lineTo(x+w,cy+Math.round(H*.028)); g.stroke();
+      const cy = Math.round(H*.245), cw = rw/7;
+      const small = Math.round(W*.014), big = Math.round(W*.028), rowH = Math.round(H*.058);
+      g.textAlign = 'center';
+      WD.forEach((t,i) => { g.fillStyle = '#9A8278'; g.font = small+'px sans-serif'; g.fillText(t,rx+cw*i+cw/2,cy); });
+      g.strokeStyle = '#E5DCD2'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(rx,cy+small*1.9); g.lineTo(rx+rw,cy+small*1.9); g.stroke();
       const first = new Date(year,m-1,1), lead = (first.getDay()+6)%7, days = new Date(year,m,0).getDate();
       const bday = G.cfg.birthday ? (G.cfg.birthday.split('-')[1] == m ? Number(G.cfg.birthday.split('-')[2]) : 0) : 0;
       let idx = lead;
       for (let day=1; day<=days; day++) {
-        const col = idx%7, row = Math.floor(idx/7), cx = x+cw*col+cw/2, yy = cy+Math.round(H*.045)+row*rowH;
+        const col = idx%7, row = Math.floor(idx/7), cx = rx+cw*col+cw/2, yy = cy+small*2.6+row*rowH;
         const isB = day === bday, we = col >= 5;
         if (isB) {
           g.fillStyle = color;
-          const rad = borderStyle === 'square' ? 0 : font*.5;
-          rr(g,cx-font*.95,yy-font*.1,font*1.9,font*1.6,rad); g.fill(); g.fillStyle = '#fff';
-        } else g.fillStyle = we ? '#E8836F' : '#4A3A33';
-        g.font = 'bold '+font+'px sans-serif';
-        g.fillText(isB ? '♥' : String(day),cx,yy);
-        idx++;
+          const rad = borderStyle === 'square' ? 0 : big*.5;
+          rr(g,cx-big*.95,yy-big*.1,big*1.9,big*1.6,rad); g.fill(); g.fillStyle = '#fff';
+        } else g.fillStyle = we ? color : '#4A3A33';
+        g.font = 'bold '+big+'px sans-serif';
+        g.fillText(isB ? '♥' : String(day),cx,yy); idx++;
       }
-
-      const lineY = Math.round(H*.71);
-      g.strokeStyle = '#E5DCD2'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(x,lineY); g.lineTo(x+w,lineY); g.stroke();
-      g.textAlign = 'left'; g.fillStyle = '#6B584E'; g.font = Math.round(W*.018)+'px "Songti SC",serif';
-      g.fillText('本月记事',x,lineY+Math.round(H*.016));
-      for (let i=0;i<3;i++) {
-        const ly = lineY+Math.round(H*.055)+i*Math.round(H*.052);
-        g.beginPath(); g.moveTo(x,ly); g.lineTo(x+w,ly); g.stroke();
-      }
-      g.fillStyle = '#8C756B'; g.font = Math.round(W*.017)+'px "Songti SC",serif';
-      wrapLines(g,'“'+(d.quote||QUOTES[m-1])+'”',w).slice(0,2).forEach((ln,i) =>
-        g.fillText(ln,x,Math.round(H*.895)+i*Math.round(W*.028)));
-      g.textAlign = 'right'; g.fillStyle = '#B0A096'; g.font = Math.round(W*.014)+'px sans-serif';
-      g.fillText(year + '-' + String(m).padStart(2,'0'),x+w,H-Math.round(H*.035));
+      g.textAlign = 'left'; g.fillStyle = '#9A8278'; g.font = Math.round(W*.013)+'px sans-serif';
+      g.fillText('给她的礼物 · ' + (G.cfg.name||'亲爱的你') + ' · ' + year, M, H-Math.round(H*.04));
     }
     async function drawMonthPage(m, d, W, H, bgIm) {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d'), M = Math.round(W*.058), color = SEASON_COLOR[SEASON(m)];
       paintBg(g,W,H,bgIm);
-      g.fillStyle = color; g.fillRect(0,0,W,Math.round(H*.012));
       g.textBaseline = 'top';
       const portrait = (d.frame ? ratioOf(d.frame,d.iw,d.ih) : 4/3) < .95;
       const titleFont = Math.round(W*.048), subFont = Math.round(W*.02);
       if (portrait) {
         await drawPortraitPage(g,m,d,W,H);
       } else {
+        g.fillStyle = color; g.fillRect(0,0,W,Math.round(H*.012));
         g.fillStyle = color; g.font = 'bold ' + titleFont + 'px "Songti SC","Noto Serif SC",serif';
         g.fillText(m + ' 月',M,Math.round(H*.04));
         g.fillStyle = '#9A8278'; g.font = subFont + 'px sans-serif';
