@@ -34,6 +34,18 @@
 
     function key(m) { return year + '-' + m; }
     function save() { G.LS.set('calendar', data); }
+    function dims(src) {
+      return new Promise(res => { const im = new Image(); im.onload = () => res([im.width, im.height]); im.onerror = () => res([4, 3]); im.src = src; });
+    }
+    /* 以 4:3 相框为基准：把「完整显示」放大到刚好铺满所需的倍数 */
+    function coverZoom(w, h) {
+      const a = 4 / w, b = 3 / h;
+      return Math.max(1, Math.min(4, Math.max(a, b) / Math.min(a, b)));
+    }
+    function transformCSS(d) {
+      if (d.zoom == null) return '';
+      return 'object-fit:contain;transform:translate(' + (d.x || 0) + '%,' + (d.y || 0) + '%) scale(' + (d.zoom || 1) + ')';
+    }
 
     function miniCal(m) {
       const first = new Date(year, m - 1, 1);
@@ -60,9 +72,10 @@
           '<div class="mc-deco">' + DECO[m-1] + '</div>' +
           '<div class="mh"><b>' + m + ' 月</b><span>' + EN[m-1] + '</span></div>' +
           '<label class="photo-box" title="点击替换照片">' +
-            (d.src ? '<img src="' + d.src + '" alt="' + m + '月的照片">' :
+            (d.src ? '<img src="' + d.src + '" alt="' + m + '月的照片" style="' + transformCSS(d) + '">' :
               '<div class="ph"><b>📷</b>点这里放上她的照片</div>') +
             '<span class="change">更换照片 ✎</span>' +
+            (d.src ? '<span class="adjust" data-adjust="' + m + '">↔ 调整</span>' : '') +
             '<input type="file" accept="image/*" data-month="' + m + '">' +
           '</label>' +
           '<div class="quote" contenteditable="true" data-month="' + m + '" spellcheck="false">' + G.esc(d.quote || QUOTES[m-1]) + '</div>' +
@@ -71,11 +84,65 @@
         grid.appendChild(card);
       }
     }
+
+    /* ---------- 照片位置/缩放编辑器 ---------- */
+    const pe = $('pe'), peStage = $('peStage'), peImg = $('peImg');
+    let edit = null, dragStart = null;
+    function paintPreview() {
+      if (!edit) return;
+      peImg.style.transform = 'translate(' + edit.x + '%,' + edit.y + '%) scale(' + edit.zoom + ')';
+      $('peZoom').value = edit.zoom;
+      $('peZoomVal').textContent = Math.round(edit.zoom * 100) + '%';
+    }
+    function openEditor(m) {
+      const d = data[key(m)]; if (!d || !d.src) return;
+      edit = { m, src: d.src, zoom: d.zoom == null ? 1 : d.zoom, x: d.x || 0, y: d.y || 0 };
+      peImg.src = d.src; paintPreview(); pe.classList.add('open');
+    }
+    function closeEditor() { pe.classList.remove('open'); edit = null; dragStart = null; }
+    $('monthGrid').addEventListener('click', e => {
+      const b = e.target.closest('[data-adjust]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation(); openEditor(Number(b.dataset.adjust));
+    });
+    $('peZoom').addEventListener('input', e => { if (!edit) return; edit.zoom = Number(e.target.value); paintPreview(); });
+    peStage.addEventListener('pointerdown', e => {
+      if (!edit) return;
+      dragStart = { cx: e.clientX, cy: e.clientY, x: edit.x, y: edit.y };
+      peStage.setPointerCapture(e.pointerId);
+    });
+    peStage.addEventListener('pointermove', e => {
+      if (!edit || !dragStart) return;
+      const r = peStage.getBoundingClientRect();
+      edit.x = Math.max(-100, Math.min(100, dragStart.x + (e.clientX - dragStart.cx) / r.width * 100));
+      edit.y = Math.max(-100, Math.min(100, dragStart.y + (e.clientY - dragStart.cy) / r.height * 100));
+      paintPreview();
+    });
+    ['pointerup','pointercancel'].forEach(t => peStage.addEventListener(t, () => { dragStart = null; }));
+    $('peSave').onclick = () => {
+      if (!edit) return;
+      const k = key(edit.m);
+      data[k] = Object.assign({}, data[k], { src: edit.src, zoom: edit.zoom, x: edit.x, y: edit.y });
+      save(); closeEditor(); render(); G.toast('照片位置调好啦 ♡');
+    };
+    $('peReset').onclick = () => { if (!edit) return; edit.zoom = 1; edit.x = 0; edit.y = 0; paintPreview(); };
+    $('peRemove').onclick = () => {
+      if (!edit) return;
+      const k = key(edit.m), d = Object.assign({}, data[k]);
+      delete d.src; delete d.zoom; delete d.x; delete d.y; data[k] = d;
+      save(); closeEditor(); render(); G.toast('照片已移除');
+    };
+    $('peCancel').onclick = closeEditor;
+    pe.addEventListener('click', e => { if (e.target === pe) closeEditor(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pe.classList.contains('open')) closeEditor(); });
+
     $('monthGrid').addEventListener('change', e => {
       if (!e.target.matches('input[type=file]')) return;
       const f = e.target.files[0], m = e.target.dataset.month; if (!f) return;
-      G.readImage(f, 1000).then(src => { data[key(m)] = Object.assign({}, data[key(m)], { src }); save(); render(); G.toast(m + '月的照片换好啦 ♡'); })
-        .catch(err => G.toast(err.message));
+      G.readImage(f, 1000).then(async src => {
+        const wh = await dims(src), z = coverZoom(wh[0], wh[1]);
+        data[key(m)] = Object.assign({}, data[key(m)], { src, zoom: z, x: 0, y: 0 });
+        save(); render(); G.toast(m + '月的照片换好啦，可以点「调整」改位置 ♡');
+      }).catch(err => G.toast(err.message));
     });
     $('monthGrid').addEventListener('blur', e => {
       if (!e.target.classList.contains('quote')) return;
