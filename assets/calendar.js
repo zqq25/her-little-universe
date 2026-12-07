@@ -183,22 +183,24 @@
 
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
       (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
-    let lastBlob = null, lastFilename = '';
-    function openPdfView(blob, filename) {
-      lastBlob = blob; lastFilename = filename;
+    function openPdfView(blob, filename, pages) {
       const url = URL.createObjectURL(blob);
-      $('pdfFrame').src = url;
-      $('pdfViewHint').textContent = '预览已打开。点「系统分享」保存到手机文件；若看不到内容，点「新窗口打开」后长按保存。';
-      $('pdfView').classList.add('open');
+      $('pdfPages').innerHTML = pages.map((src,i) =>
+        '<img src="' + src + '" alt="第 ' + (i+1) + ' 页">').join('');
+      $('pdfLink').href = url;
+      $('pdfLink').setAttribute('download', filename);
+      $('pdfViewHint').textContent = '下面是 ' + pages.length + ' 页预览。点「系统分享」→ 存储到文件，或点「下载 PDF 文件」；也可以长按图片保存到相册。';
       $('pdfShare').onclick = async () => {
         const file = new File([blob],filename,{ type:'application/pdf' });
-        if (!navigator.canShare || !navigator.canShare({ files:[file] })) return G.toast('这台设备不支持系统分享，请用「新窗口打开」');
-        try { await navigator.share({ files:[file], title:filename }); } catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请用「新窗口打开」'); }
+        if (!navigator.canShare || !navigator.canShare({ files:[file] }))
+          return G.toast('这台设备不支持系统分享，请点「下载 PDF 文件」');
+        try { await navigator.share({ files:[file], title:filename }); }
+        catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请点「下载 PDF 文件」或长按图片'); }
       };
-      $('pdfOpen').onclick = () => window.open(url,'_blank');
-      $('pdfViewClose').onclick = () => { $('pdfView').classList.remove('open'); $('pdfFrame').src = ''; };
+      $('pdfViewClose').onclick = () => { $('pdfView').classList.remove('open'); $('pdfPages').innerHTML = ''; };
+      $('pdfView').classList.add('open');
     }
-    function deliverPDF(pdf, filename) {
+    function deliverPDF(pdf, filename, pages) {
       const blob = pdf.output('blob');
       if (!isMobile) {
         const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -206,7 +208,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         G.toast('PDF 已下载 ♡'); return;
       }
-      openPdfView(blob,filename);
+      openPdfView(blob, filename, pages);
     }
     function exportPDF() {
       const btn = $('pdfBtn'); if (!btn) return;
@@ -216,18 +218,20 @@
         if (!jsPDF) throw new Error('PDF 组件未加载');
         const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
         const suffix = printMode === 'year' ? '年历一页12月' : '月历一页1月';
+        const pages = [];
         if (printMode === 'year') {
-          const cv = await drawYearPage();
-          pdf.addImage(cv.toDataURL('image/jpeg',0.9),'JPEG',0,0,210,297,undefined,'FAST');
+          const im = (await drawYearPage()).toDataURL('image/jpeg',0.9);
+          pages.push(im); pdf.addImage(im,'JPEG',0,0,210,297,undefined,'FAST');
         } else {
           const W = 1240, H = 1754;
           for (let m = 1; m <= 12; m++) {
-            const cv = await drawMonthPage(m, data[key(m)] || {}, W, H);
+            const im = (await drawMonthPage(m, data[key(m)] || {}, W, H)).toDataURL('image/jpeg',0.9);
+            pages.push(im);
             if (m > 1) pdf.addPage();
-            pdf.addImage(cv.toDataURL('image/jpeg',0.9),'JPEG',0,0,210,297,undefined,'FAST');
+            pdf.addImage(im,'JPEG',0,0,210,297,undefined,'FAST');
           }
         }
-        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf');
+        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf', pages);
       }).catch(e => { console.error(e); G.toast('生成失败：' + e.message); })
         .then(() => { btn.disabled = false; btn.textContent = old; });
     }
