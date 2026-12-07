@@ -17,10 +17,12 @@
     '这一年辛苦啦。愿所有遗憾都是明年惊喜的铺垫。生日快乐，我最亲爱的你。'
   ];
   const SEASON = m => (m === 12 || m <= 2) ? 'winter' : (m <= 5) ? 'spring' : (m <= 8) ? 'summer' : 'autumn';
+  const SEASON_COLOR = { winter:'#7E96BC', spring:'#8FB89A', summer:'#E8A45C', autumn:'#C9815E' };
   const SEASON_CN = { winter:'冬', spring:'春', summer:'夏', autumn:'秋' };
   const DECO = ['❄️','🧧','🌸','🍃','🌷','🍉','☀️','⭐','🍂','🎃','🧣','🎄'];
   const EN = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
   const WD = ['一','二','三','四','五','六','日'];
+  const PW = 1654, PH = 2339; /* A4 @ 200dpi */
 
   document.addEventListener('DOMContentLoaded', () => {
     let year = Number(G.LS.get('calYear', 2027));
@@ -33,6 +35,40 @@
     $('borderStyle').value = borderStyle;
     $('bgStyle').value = bgStyle;
     document.body.classList.toggle('print-year', printMode === 'year');
+    const sel = $('yearSelect');
+    for (let y = year - 2; y <= year + 4; y++) {
+      const o = document.createElement('option'); o.value = y; o.textContent = y + ' 年';
+      if (y === year) o.selected = true; sel.appendChild(o);
+    }
+    $('calName').textContent = G.cfg.name || '亲爱的你';
+
+    function key(m) { return year + '-' + m; }
+    function save() { G.LS.set('calendar', data); }
+    function dims(src) {
+      return new Promise(res => { const im = new Image(); im.onload = () => res([im.width, im.height]); im.onerror = () => res([4, 3]); im.src = src; });
+    }
+    function ratioOf(frame, w, h) {
+      if (frame === 'portrait') return 3 / 4;
+      if (frame === 'square') return 1;
+      if (frame === 'landscape' || !w || !h) return 4 / 3;
+      const r = w / h;
+      return r < 0.92 ? 3 / 4 : (r > 1.35 ? 4 / 3 : 1);
+    }
+    function cssRatio(r) {
+      if (Math.abs(r - 4 / 3) < .001) return '4 / 3';
+      if (Math.abs(r - 3 / 4) < .001) return '3 / 4';
+      return '1 / 1';
+    }
+    function coverZoom(w, h, ratio) {
+      const a = ratio / w, b = 1 / h;
+      return Math.max(1, Math.min(4, Math.max(a, b) / Math.min(a, b)));
+    }
+    function transformCSS(d) {
+      if (d.zoom == null) return '';
+      return 'object-fit:contain;transform:translate(' + (d.x || 0) + '%,' + (d.y || 0) + '%) scale(' + (d.zoom || 1) + ')';
+    }
+
+    /* ---------- 底图：生成 PNG，网页与 PDF 都能用 ---------- */
     function makeBg(kind) {
       const c = document.createElement('canvas'); c.width = c.height = 200;
       const g = c.getContext('2d');
@@ -64,237 +100,10 @@
       document.body.style.setProperty('--bg-size', (bgStyle === 'grid' || bgStyle === 'paper') ? '200px 200px' : 'cover');
     }
     applyStyle();
-    const sel = $('yearSelect');
-    for (let y = year - 2; y <= year + 4; y++) {
-      const o = document.createElement('option'); o.value = y; o.textContent = y + ' 年';
-      if (y === year) o.selected = true; sel.appendChild(o);
-    }
-    $('calName').textContent = G.cfg.name || '亲爱的你';
 
-    function key(m) { return year + '-' + m; }
-    function save() { G.LS.set('calendar', data); }
-    function dims(src) {
-      return new Promise(res => { const im = new Image(); im.onload = () => res([im.width, im.height]); im.onerror = () => res([4, 3]); im.src = src; });
-    }
-    /* 相框比例：自动时按照片宽高比选择竖版 / 方形 / 横版 */
-    function ratioOf(frame, w, h) {
-      if (frame === 'portrait') return 3 / 4;
-      if (frame === 'square') return 1;
-      if (frame === 'landscape' || !w || !h) return 4 / 3;
-      const r = w / h;
-      return r < 0.92 ? 3 / 4 : (r > 1.35 ? 4 / 3 : 1);
-    }
-    function cssRatio(r) {
-      if (Math.abs(r - 4 / 3) < .001) return '4 / 3';
-      if (Math.abs(r - 3 / 4) < .001) return '3 / 4';
-      return '1 / 1';
-    }
-    /* 把「完整显示」放大到刚好铺满相框所需的倍数 */
-    function coverZoom(w, h, ratio) {
-      const a = ratio / w, b = 1 / h;
-      return Math.max(1, Math.min(4, Math.max(a, b) / Math.min(a, b)));
-    }
-    function transformCSS(d) {
-      if (d.zoom == null) return '';
-      return 'object-fit:contain;transform:translate(' + (d.x || 0) + '%,' + (d.y || 0) + '%) scale(' + (d.zoom || 1) + ')';
-    }
-
-    /* ---------- 生成 PDF（手机可用，不依赖系统打印） ---------- */
-    function roundRectPath(c, x, y, w, h, r) {
-      r = Math.min(r, w/2, h/2);
-      c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.quadraticCurveTo(x+w,y,x+w,y+r);
-      c.lineTo(x+w,y+h-r); c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h);
-      c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath();
-    }
-    function wrapLines(c, text, maxW) {
-      const lines = []; let cur = '';
-      for (const ch of String(text)) {
-        if (ch === '\n') { lines.push(cur); cur = ''; continue; }
-        if (c.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ch; }
-        else cur += ch;
-      }
-      if (cur) lines.push(cur);
-      return lines;
-    }
-    function drawMonthPage(m, d, W, H) {
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const g = c.getContext('2d');
-      const color = { winter:'#7E96BC', spring:'#8FB89A', summer:'#E8A45C', autumn:'#C9815E' }[SEASON(m)];
-      g.fillStyle = '#FFFDF9'; g.fillRect(0,0,W,H);
-      g.fillStyle = color; g.fillRect(0,0,W,24);
-      g.textBaseline = 'top';
-      g.fillStyle = color; g.font = 'bold 62px "Songti SC","Noto Serif SC",serif'; g.fillText(m + ' 月',72,64);
-      g.fillStyle = '#9A8278'; g.font = '28px sans-serif'; g.fillText(EN[m-1],72,140);
-      const px = 72, py = 205, pw = W-144, ph = 690;
-      const ratio = d.frame ? ratioOf(d.frame, d.iw, d.ih) : 4/3;
-      let fw = pw, fh = fw/ratio; if (fh > ph) { fh = ph; fw = fh*ratio; }
-      const fx = px+(pw-fw)/2, fy = py+(ph-fh)/2;
-      g.save(); roundRectPath(g,fx,fy,fw,fh,18); g.clip();
-      g.fillStyle = '#EFE6DA'; g.fillRect(fx,fy,fw,fh);
-      const finish = () => {
-        g.fillStyle = color; g.font = '30px "Songti SC",serif'; g.fillText('“',72,py+ph+34);
-        g.fillStyle = '#6B584E'; g.font = '34px "Songti SC","Noto Serif SC",serif';
-        wrapLines(g, d.quote || QUOTES[m-1], pw-60).slice(0,3).forEach((ln,i) => g.fillText(ln,104,py+ph+40+i*56));
-        const first = new Date(year,m-1,1), lead = (first.getDay()+6)%7, days = new Date(year,m,0).getDate();
-        const bday = G.cfg.birthday ? (G.cfg.birthday.split('-')[1] == m ? Number(G.cfg.birthday.split('-')[2]) : 0) : 0;
-        const cy = py+ph+230, cw = pw/7, ch = 58;
-        g.font = '24px sans-serif'; g.textAlign = 'center';
-        ['一','二','三','四','五','六','日'].forEach((w,i) => { g.fillStyle = '#9A8278'; g.fillText(w,px+cw*i+cw/2,cy); });
-        let idx = lead;
-        for (let day = 1; day <= days; day++) {
-          const col = idx%7, row = Math.floor(idx/7), cx = px+cw*col+cw/2, y = cy+52+row*ch;
-          const isB = day === bday, we = col >= 5;
-          if (isB) { g.fillStyle = color; roundRectPath(g,cx-24,y-4,48,44,12); g.fill(); g.fillStyle = '#fff'; }
-          else g.fillStyle = we ? color : '#6B584E';
-          g.fillText(isB ? '♥' : String(day),cx,y); idx++;
-        }
-        g.textAlign = 'left'; g.fillStyle = '#9A8278'; g.font = '22px sans-serif';
-        g.fillText('给她的礼物 · ' + (G.cfg.name||'亲爱的你') + ' · ' + year,72,H-70);
-      };
-      if (!d.src) { g.restore(); finish(); return Promise.resolve(c); }
-      return new Promise(res => {
-        const im = new Image();
-        im.onload = () => {
-          const k = Math.min(fw/im.width, fh/im.height), dw = im.width*k, dh = im.height*k;
-          const bx = fx+(fw-dw)/2, by = fy+(fh-dh)/2;
-          const z = d.zoom == null ? coverZoom(im.width,im.height,4/3) : d.zoom;
-          const ccx = fx+fw/2, ccy = fy+fh/2;
-          g.translate(ccx,ccy); g.translate((d.x||0)/100*fw,(d.y||0)/100*fh);
-          g.scale(z,z); g.translate(-ccx,-ccy); g.drawImage(im,bx,by,dw,dh);
-          g.restore(); finish(); res(c);
-        };
-        im.onerror = () => { g.restore(); finish(); res(c); };
-        im.src = d.src;
-      });
-    }
-    /* 一页 12 个月的紧凑年历 */
-    async function drawYearPage() {
-      const W = 1240, H = 1754, c = document.createElement('canvas');
-      c.width = W; c.height = H;
-      const g = c.getContext('2d'), left = 50, top = 118, gap = 16, cols = 3;
-      const cw = (W-left*2-gap*(cols-1))/cols, ch = (H-top-50-gap*3)/4;
-      g.fillStyle = '#FFFDF9'; g.fillRect(0,0,W,H);
-      g.fillStyle = '#E8836F'; g.fillRect(0,0,W,18);
-      g.textBaseline = 'top'; g.fillStyle = '#4A3A33'; g.font = 'bold 42px "Songti SC","Noto Serif SC",serif';
-      g.fillText((G.cfg.name||'亲爱的你') + ' 的 ' + year + ' 年历',left,46);
-      for (let m = 1; m <= 12; m++) {
-        const i = m-1, col = i%3, row = Math.floor(i/3);
-        const x = left+col*(cw+gap), y = top+row*(ch+gap), d = data[key(m)] || {};
-        const color = { winter:'#7E96BC', spring:'#8FB89A', summer:'#E8A45C', autumn:'#C9815E' }[SEASON(m)];
-        g.fillStyle = '#FFFDF9'; roundRectPath(g,x,y,cw,ch,10); g.fill();
-        g.strokeStyle = '#E5DCD2'; g.lineWidth = 1; g.stroke();
-        g.fillStyle = color; g.fillRect(x,y,cw,6);
-        g.fillStyle = color; g.font = 'bold 28px "Songti SC",serif'; g.fillText(m + ' 月',x+14,y+14);
-        const px = x+14, py = y+52, pw = cw-28, ph = Math.min(130, ch*.4);
-        await new Promise(res => {
-          g.save(); roundRectPath(g,px,py,pw,ph,7); g.clip();
-          g.fillStyle = '#EFE6DA'; g.fillRect(px,py,pw,ph);
-          if (!d.src) { g.restore(); res(); return; }
-          const im = new Image();
-          im.onload = () => {
-            const k = Math.min(pw/im.width, ph/im.height), dw = im.width*k, dh = im.height*k;
-            g.drawImage(im,px+(pw-dw)/2,py+(ph-dh)/2,dw,dh); g.restore(); res();
-          };
-          im.onerror = () => { g.restore(); res(); };
-          im.src = d.src;
-        });
-        g.fillStyle = '#6B584E'; g.font = '18px "Songti SC",serif';
-        wrapLines(g,d.quote||QUOTES[m-1],cw-28).slice(0,2).forEach((ln,i) => g.fillText(ln,x+14,py+ph+10+i*24));
-        const first = new Date(year,m-1,1), lead = (first.getDay()+6)%7, days = new Date(year,m,0).getDate();
-        const bday = G.cfg.birthday ? (G.cfg.birthday.split('-')[1] == m ? Number(G.cfg.birthday.split('-')[2]) : 0) : 0;
-        const cy = py+ph+64, cwc = (cw-28)/7;
-        g.font = '12px sans-serif'; g.textAlign = 'center';
-        ['一','二','三','四','五','六','日'].forEach((w,i) => { g.fillStyle = '#9A8278'; g.fillText(w,x+14+cwc*i+cwc/2,cy); });
-        let idx = lead;
-        for (let day = 1; day <= days; day++) {
-          const cc = idx%7, rr = Math.floor(idx/7), cx = x+14+cwc*cc+cwc/2, yy = cy+18+rr*17;
-          if (yy+16 > y+ch) break;
-          g.fillStyle = day === bday ? color : (cc >= 5 ? color : '#6B584E');
-          g.fillText(day === bday ? '♥' : String(day),cx,yy); idx++;
-        }
-        g.textAlign = 'left';
-      }
-      return c;
-    }
-
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-      (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
-    function openPdfView(blob, filename, pages) {
-      const url = URL.createObjectURL(blob);
-      $('pdfPages').innerHTML = pages.map((src,i) =>
-        '<img src="' + src + '" alt="第 ' + (i+1) + ' 页">').join('');
-      $('pdfLink').href = url;
-      $('pdfLink').setAttribute('download', filename);
-      $('pdfViewHint').textContent = '下面是 ' + pages.length + ' 页预览。点「系统分享」→ 存储到文件，或点「下载 PDF 文件」；也可以长按图片保存到相册。';
-      $('pdfShare').onclick = async () => {
-        const file = new File([blob],filename,{ type:'application/pdf' });
-        if (!navigator.canShare || !navigator.canShare({ files:[file] }))
-          return G.toast('这台设备不支持系统分享，请点「下载 PDF 文件」');
-        try { await navigator.share({ files:[file], title:filename }); }
-        catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请点「下载 PDF 文件」或长按图片'); }
-      };
-      $('pdfViewClose').onclick = () => { $('pdfView').classList.remove('open'); $('pdfPages').innerHTML = ''; };
-      $('pdfView').classList.add('open');
-    }
-    function deliverPDF(pdf, filename, pages) {
-      const blob = pdf.output('blob');
-      if (!isMobile) {
-        const url = URL.createObjectURL(blob), a = document.createElement('a');
-        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        G.toast('PDF 已下载 ♡'); return;
-      }
-      openPdfView(blob, filename, pages);
-    }
-    async function capturePages() {
-      if (!window.html2canvas) throw new Error('截图组件未加载');
-      const boxes = Array.from(document.querySelectorAll('.photo-box'));
-      const saved = boxes.map(el => [el.style.height, el.style.aspectRatio]);
-      boxes.forEach(el => {
-        const input = el.querySelector('input[type=file]');
-        const d = data[key(Number(input.dataset.month))] || {};
-        const ratio = ratioOf(d.frame, d.iw, d.ih);
-        el.style.height = Math.round(el.clientWidth / ratio) + 'px';
-        el.style.aspectRatio = 'auto';
-      });
-      document.body.classList.add('capturing');
-      const out = [];
-      try {
-        const targets = printMode === 'year' ? [$('monthGrid')] : Array.from(document.querySelectorAll('.month-card'));
-        for (const el of targets) {
-          const cv = await window.html2canvas(el, { backgroundColor:'#FFFDF9', scale:2, useCORS:true, logging:false });
-          out.push({ data: cv.toDataURL('image/jpeg',0.92), w: cv.width, h: cv.height });
-        }
-      } finally {
-        document.body.classList.remove('capturing');
-        boxes.forEach((el,i) => { el.style.height = saved[i][0]; el.style.aspectRatio = saved[i][1]; });
-      }
-      return out;
-    }
-    function exportPDF() {
-      const btn = $('pdfBtn'); if (!btn) return;
-      const old = btn.textContent; btn.disabled = true; btn.textContent = '生成中…';
-      Promise.resolve().then(async () => {
-        const jsPDF = window.jspdf && window.jspdf.jsPDF;
-        if (!jsPDF) throw new Error('PDF 组件未加载');
-        const pages = await capturePages();
-        const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
-        pages.forEach((p, i) => {
-          if (i > 0) pdf.addPage();
-          const r = p.w / p.h;
-          let w = 210, h = 210 / r;
-          if (h > 297) { h = 297; w = 297 * r; }
-          pdf.addImage(p.data,'JPEG',(210-w)/2,(297-h)/2,w,h,undefined,'FAST');
-        });
-        const suffix = printMode === 'year' ? '年历一页12月' : '月历一页1月';
-        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf', pages.map(p => p.data));
-      }).catch(e => { console.error(e); G.toast('生成失败：' + e.message); })
-        .then(() => { btn.disabled = false; btn.textContent = old; });
-    }
-
+    /* ---------- 网页渲染 ---------- */
     function miniCal(m) {
-      const first = new Date(year, m - 1, 1);
-      const lead = (first.getDay() + 6) % 7;
+      const first = new Date(year, m - 1, 1), lead = (first.getDay() + 6) % 7;
       const days = new Date(year, m, 0).getDate();
       const bday = G.cfg.birthday ? (G.cfg.birthday.split('-')[1] == m ? Number(G.cfg.birthday.split('-')[2]) : 0) : 0;
       let h = WD.map(w => '<div class="wd">' + w + '</div>').join('');
@@ -306,8 +115,7 @@
       return '<div class="mini-cal">' + h + '</div>';
     }
     function render() {
-      const grid = $('monthGrid');
-      grid.innerHTML = '';
+      const grid = $('monthGrid'); grid.innerHTML = '';
       $('calYearTitle').textContent = year;
       for (let m = 1; m <= 12; m++) {
         const k = key(m), d = data[k] || {}, season = SEASON(m);
@@ -332,14 +140,13 @@
       }
     }
 
-    /* ---------- 照片相框 / 位置 / 缩放编辑器 ---------- */
+    /* ---------- 照片调整编辑器 ---------- */
     const pe = $('pe'), peStage = $('peStage'), peImg = $('peImg');
     let edit = null, dragStart = null;
     function paintPreview() {
       if (!edit) return;
       const r = ratioOf(edit.frame, edit.iw, edit.ih);
-      const maxH = Math.min(window.innerHeight * .5, 520);
-      const maxW = Math.min(window.innerWidth - 76, 520);
+      const maxH = Math.min(window.innerHeight * .5, 520), maxW = Math.min(window.innerWidth - 76, 520);
       let sh = maxH, sw = sh * r;
       if (sw > maxW) { sw = maxW; sh = sw / r; }
       peStage.style.width = Math.round(sw) + 'px';
@@ -352,8 +159,7 @@
     function autoFit() {
       if (!edit) return;
       const w = edit.iw || 4, h = edit.ih || 3;
-      edit.frame = 'auto'; edit.zoom = coverZoom(w, h, ratioOf('auto', w, h));
-      edit.x = 0; edit.y = 0; paintPreview();
+      edit.frame = 'auto'; edit.zoom = coverZoom(w, h, ratioOf('auto', w, h)); edit.x = 0; edit.y = 0; paintPreview();
     }
     function openEditor(m) {
       const d = data[key(m)]; if (!d || !d.src) return;
@@ -377,8 +183,7 @@
       const b = e.target.closest('[data-frame]'); if (!b || !edit) return;
       edit.frame = b.dataset.frame;
       const w = edit.iw || 4, h = edit.ih || 3;
-      edit.zoom = coverZoom(w, h, ratioOf(edit.frame, w, h));
-      edit.x = 0; edit.y = 0; paintPreview();
+      edit.zoom = coverZoom(w, h, ratioOf(edit.frame, w, h)); edit.x = 0; edit.y = 0; paintPreview();
     });
     $('peZoom').addEventListener('input', e => { if (!edit) return; edit.zoom = Number(e.target.value); paintPreview(); });
     peStage.addEventListener('pointerdown', e => {
@@ -417,7 +222,7 @@
     $('monthGrid').addEventListener('change', e => {
       if (!e.target.matches('input[type=file]')) return;
       const f = e.target.files[0], m = e.target.dataset.month; if (!f) return;
-      G.readImage(f, 1000).then(async src => {
+      G.readImage(f, 1400).then(async src => {
         const wh = await dims(src);
         data[key(m)] = Object.assign({}, data[key(m)], { src, iw: wh[0], ih: wh[1], frame: 'auto',
           zoom: coverZoom(wh[0], wh[1], ratioOf('auto', wh[0], wh[1])), x: 0, y: 0 });
@@ -429,6 +234,212 @@
       const m = e.target.dataset.month, text = e.target.textContent.trim();
       data[key(m)] = Object.assign({}, data[key(m)], { quote: text || QUOTES[m-1] }); save();
     }, true);
+
+    /* ---------- PDF 重绘 ---------- */
+    function rr(c, x, y, w, h, r) {
+      r = Math.min(r, w/2, h/2);
+      c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.quadraticCurveTo(x+w,y,x+w,y+r);
+      c.lineTo(x+w,y+h-r); c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h);
+      c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath();
+    }
+    function wrapLines(c, text, maxW) {
+      const lines = []; let cur = '';
+      for (const ch of String(text)) {
+        if (ch === '\n') { lines.push(cur); cur = ''; continue; }
+        if (c.measureText(cur + ch).width > maxW && cur) { lines.push(cur); cur = ch; }
+        else cur += ch;
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+    function loadSrc(src) {
+      if (!src) return Promise.resolve(null);
+      return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    }
+    function paintBg(g, W, H, im) {
+      g.fillStyle = '#FFFDF9'; g.fillRect(0,0,W,H);
+      if (!im) return;
+      if (bgStyle === 'grid' || bgStyle === 'paper') {
+        g.save(); g.fillStyle = g.createPattern(im,'repeat'); g.fillRect(0,0,W,H); g.restore();
+      } else g.drawImage(im,0,0,W,H);
+    }
+    async function bgForPdf() {
+      const src = bgStyle === 'custom' ? customBg : presetBg[bgStyle];
+      return loadSrc(src);
+    }
+    async function drawPhotoBox(g, d, x, y, w, h) {
+      const ratio = d.frame ? ratioOf(d.frame, d.iw, d.ih) : 4/3;
+      const rad = borderStyle === 'square' ? 0 : Math.round(w * .035);
+      let fw = w, fh = w / ratio;
+      if (fh > h) { fh = h; fw = fh * ratio; }
+      const fx = x + (w-fw)/2, fy = y + (h-fh)/2;
+      g.save(); rr(g,fx,fy,fw,fh,rad); g.clip();
+      g.fillStyle = '#EFE6DA'; g.fillRect(fx,fy,fw,fh);
+      const im = await loadSrc(d.src);
+      if (im) {
+        const k = Math.min(fw/im.width, fh/im.height), dw = im.width*k, dh = im.height*k;
+        const bx = fx+(fw-dw)/2, by = fy+(fh-dh)/2, z = d.zoom == null ? coverZoom(im.width,im.height,4/3) : d.zoom;
+        const cx = fx+fw/2, cy = fy+fh/2;
+        g.translate(cx,cy); g.translate((d.x||0)/100*fw,(d.y||0)/100*fh);
+        g.scale(z,z); g.translate(-cx,-cy); g.drawImage(im,bx,by,dw,dh);
+      }
+      g.restore();
+    }
+    function drawQuote(g, text, x, y, w, font, maxLines) {
+      g.fillStyle = '#6B584E'; g.font = font + 'px "Songti SC","Noto Serif SC",serif'; g.textAlign = 'left';
+      const lines = wrapLines(g,'“' + text + '”',w).slice(0,maxLines||3);
+      lines.forEach((ln,i) => g.fillText(ln,x,y+i*font*1.55));
+      return lines.length * font * 1.55;
+    }
+    function drawCalendar(g, m, x, y, w, font, rowH) {
+      const first = new Date(year,m-1,1), lead = (first.getDay()+6)%7, days = new Date(year,m,0).getDate();
+      const bday = G.cfg.birthday ? (G.cfg.birthday.split('-')[1] == m ? Number(G.cfg.birthday.split('-')[2]) : 0) : 0;
+      const cw = w/7;
+      g.font = font + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+      WD.forEach((d,i) => { g.fillStyle = '#9A8278'; g.fillText(d,x+cw*i+cw/2,y); });
+      let idx = lead;
+      for (let day = 1; day <= days; day++) {
+        const col = idx%7, row = Math.floor(idx/7), cx = x+cw*col+cw/2, yy = y+font*1.5+row*rowH;
+        const isB = day === bday, we = col >= 5;
+        if (isB) {
+          g.fillStyle = SEASON_COLOR[SEASON(m)];
+          const rad = borderStyle === 'square' ? 0 : font*.5;
+          rr(g,cx-font*.9,yy-font*.12,font*1.8,font*1.5,rad); g.fill(); g.fillStyle = '#fff';
+        } else g.fillStyle = we ? SEASON_COLOR[SEASON(m)] : '#6B584E';
+        g.fillText(isB ? '♥' : String(day),cx,yy); idx++;
+      }
+      g.textAlign = 'left';
+      return font*1.5 + Math.ceil((lead+days)/7)*rowH;
+    }
+    function drawFooter(g, x, y, font) {
+      g.fillStyle = '#9A8278'; g.font = font + 'px sans-serif'; g.textBaseline = 'alphabetic';
+      g.fillText('给她的礼物 · ' + (G.cfg.name||'亲爱的你') + ' · ' + year, x, y);
+    }
+    async function drawMonthPage(m, d, W, H, bgIm) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'), M = Math.round(W*.058), color = SEASON_COLOR[SEASON(m)];
+      paintBg(g,W,H,bgIm);
+      g.fillStyle = color; g.fillRect(0,0,W,Math.round(H*.012));
+      g.textBaseline = 'top';
+      const portrait = (d.frame ? ratioOf(d.frame,d.iw,d.ih) : 4/3) < .95;
+      const titleFont = Math.round(W*.048), subFont = Math.round(W*.02);
+      if (portrait) {
+        const pw = Math.round(W*.46), ph = Math.round(H*.74), px = M, py = Math.round(H*.13);
+        await drawPhotoBox(g,d,px,py,pw,ph);
+        const rx = M+pw+Math.round(W*.05), rw = W-M-rx;
+        g.fillStyle = color; g.font = 'bold ' + titleFont + 'px "Songti SC","Noto Serif SC",serif';
+        g.fillText(m + ' 月',rx,py);
+        g.fillStyle = '#9A8278'; g.font = subFont + 'px sans-serif'; g.fillText(EN[m-1],rx,py+titleFont*1.15);
+        let qy = py + titleFont*2.4;
+        qy += drawQuote(g,d.quote||QUOTES[m-1],rx,qy,rw,Math.round(W*.026),4);
+        const cy = qy + Math.round(H*.035);
+        drawCalendar(g,m,rx,cy,rw,Math.round(W*.021),Math.round(H*.060));
+        drawFooter(g,M,H-Math.round(H*.045),Math.round(W*.015));
+      } else {
+        g.fillStyle = color; g.font = 'bold ' + titleFont + 'px "Songti SC","Noto Serif SC",serif';
+        g.fillText(m + ' 月',M,Math.round(H*.04));
+        g.fillStyle = '#9A8278'; g.font = subFont + 'px sans-serif';
+        g.fillText(EN[m-1],M,Math.round(H*.04)+titleFont*1.15);
+        const pw = W-2*M, ph = Math.round(H*.36), px = M, py = Math.round(H*.13);
+        await drawPhotoBox(g,d,px,py,pw,ph);
+        let y = py+ph+Math.round(H*.035);
+        y += drawQuote(g,d.quote||QUOTES[m-1],M,y,W-2*M,Math.round(W*.026),3);
+        y += Math.round(H*.035);
+        drawCalendar(g,m,M,y,W-2*M,Math.round(W*.021),Math.round(H*.055));
+        drawFooter(g,M,H-Math.round(H*.045),Math.round(W*.015));
+      }
+      return c;
+    }
+    async function drawYearPage(bgIm) {
+      const W = PW, H = PH, c = document.createElement('canvas'); c.width=W;c.height=H;
+      const g = c.getContext('2d'), M = Math.round(W*.04), top = Math.round(H*.075), gap = Math.round(W*.012);
+      paintBg(g,W,H,bgIm);
+      g.fillStyle = '#E8836F'; g.fillRect(0,0,W,Math.round(H*.008));
+      g.textBaseline='top'; g.fillStyle='#4A3A33'; g.font='bold '+Math.round(W*.028)+'px "Songti SC",serif';
+      g.fillText((G.cfg.name||'亲爱的你')+' 的 '+year+' 年历',M,Math.round(H*.025));
+      const cw = (W-2*M-gap*2)/3, ch = (H-top-Math.round(H*.035)-gap*3)/4;
+      for (let m=1;m<=12;m++) {
+        const i=m-1, col=i%3, row=Math.floor(i/3), x=M+col*(cw+gap), y=top+row*(ch+gap);
+        const d=data[key(m)]||{}, color=SEASON_COLOR[SEASON(m)];
+        g.fillStyle='#FFFDF9'; rr(g,x,y,cw,ch,borderStyle==='square'?0:Math.round(cw*.03)); g.fill();
+        g.strokeStyle='#E5DCD2'; g.lineWidth=2; g.stroke();
+        g.fillStyle=color; g.fillRect(x,y,cw,Math.round(ch*.015));
+        g.fillStyle=color; g.font='bold '+Math.round(cw*.075)+'px "Songti SC",serif';
+        g.fillText(m+' 月',x+Math.round(cw*.04),y+Math.round(ch*.03));
+        const px=x+Math.round(cw*.04),py=y+Math.round(ch*.14),pw=cw-Math.round(cw*.08),ph=Math.round(ch*.42);
+        await drawPhotoBox(g,d,px,py,pw,ph);
+        g.font=Math.round(cw*.035)+'px "Songti SC",serif';
+        const qy=py+ph+Math.round(ch*.025);
+        g.fillStyle='#6B584E';
+        wrapLines(g,'“'+(d.quote||QUOTES[m-1])+'”',pw).slice(0,2).forEach((ln,i)=>g.fillText(ln,px,qy+i*Math.round(cw*.05)));
+        const cy=qy+Math.round(ch*.13);
+        drawCalendar(g,m,px,cy,pw,Math.round(cw*.029),Math.round(ch*.045));
+      }
+      return c;
+    }
+
+    /* ---------- 手机交付 ---------- */
+    const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
+    function openPdfView(blob, filename, pages) {
+      const url = URL.createObjectURL(blob);
+      $('pdfPages').innerHTML = pages.map((src,i) =>
+        '<img src="' + src + '" alt="第 ' + (i+1) + ' 页">').join('');
+      $('pdfLink').href = url;
+      $('pdfLink').setAttribute('download', filename);
+      $('pdfViewHint').innerHTML = isWeChat
+        ? '微信内置浏览器常常不允许直接保存文件。<b>请先点右上角「…」→「在浏览器中打开」</b>，再回来生成；也可以长按下面的每页图片保存到相册。'
+        : '点「系统分享」→ 存储到文件，或点「下载 PDF 文件」；如果没反应，长按下面的每页图片保存到相册。';
+      $('pdfShare').onclick = async () => {
+        const file = new File([blob],filename,{ type:'application/pdf' });
+        G.toast('正在调起系统分享…');
+        if (!navigator.canShare || !navigator.canShare({ files:[file] }))
+          return G.toast('这台设备不支持系统分享，请长按图片保存');
+        try { await navigator.share({ files:[file], title:filename }); G.toast('选择「存储到文件」即可 ♡'); }
+        catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请长按图片保存'); }
+      };
+      $('pdfLink').onclick = () => G.toast('若没有下载，请长按下面的图片保存');
+      $('pdfViewClose').onclick = () => { $('pdfView').classList.remove('open'); $('pdfPages').innerHTML = ''; };
+      $('pdfView').classList.add('open');
+    }
+    function deliverPDF(pdf, filename, pages) {
+      const blob = pdf.output('blob');
+      if (!isMobile) {
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        G.toast('PDF 已下载 ♡'); return;
+      }
+      openPdfView(blob, filename, pages);
+    }
+    function exportPDF() {
+      const btn = $('pdfBtn'); if (!btn) return;
+      const old = btn.textContent; btn.disabled = true; btn.textContent = '生成中…';
+      Promise.resolve().then(async () => {
+        const jsPDF = window.jspdf && window.jspdf.jsPDF;
+        if (!jsPDF) throw new Error('PDF 组件未加载');
+        const bgIm = await bgForPdf(), pdfPages = [];
+        if (printMode === 'year') {
+          pdfPages.push(await drawYearPage(bgIm));
+        } else {
+          for (let m=1;m<=12;m++) pdfPages.push(await drawMonthPage(m,data[key(m)]||{},PW,PH,bgIm));
+        }
+        const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+        const previews = [];
+        pdfPages.forEach((cv,i) => {
+          if (i > 0) pdf.addPage();
+          const dataUrl = cv.toDataURL('image/jpeg',0.94);
+          previews.push(dataUrl);
+          pdf.addImage(dataUrl,'JPEG',0,0,210,297,undefined,'FAST');
+        });
+        const suffix = printMode === 'year' ? '年历一页12月' : '月历一页1月';
+        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf', previews);
+      }).catch(e => { console.error(e); G.toast('生成失败：' + e.message); })
+        .then(() => { btn.disabled = false; btn.textContent = old; });
+    }
+
+    /* ---------- 设置 ---------- */
     sel.addEventListener('change', () => { year = Number(sel.value); G.LS.set('calYear', year); render(); });
     $('printMode').addEventListener('change', e => {
       printMode = e.target.value; G.LS.set('printMode', printMode);
