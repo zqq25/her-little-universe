@@ -193,7 +193,12 @@
     function paintPreview() {
       if (!edit) return;
       const r = ratioOf(edit.frame, edit.iw, edit.ih);
-      peStage.style.aspectRatio = cssRatio(r);
+      const maxH = Math.min(window.innerHeight * .5, 520);
+      const maxW = Math.min(window.innerWidth - 76, 520);
+      let sh = maxH, sw = sh * r;
+      if (sw > maxW) { sw = maxW; sh = sw / r; }
+      peStage.style.width = Math.round(sw) + 'px';
+      peStage.style.height = Math.round(sh) + 'px';
       peImg.style.transform = 'translate(' + edit.x + '%,' + edit.y + '%) scale(' + edit.zoom + ')';
       document.querySelectorAll('#peFrames button').forEach(b => b.classList.toggle('active', b.dataset.frame === edit.frame));
       $('peZoom').value = edit.zoom;
@@ -260,6 +265,7 @@
       data[k] = d; save(); closeEditor(); render(); G.toast('照片已移除');
     };
     $('peCancel').onclick = closeEditor;
+    window.addEventListener('resize', () => { if (edit) paintPreview(); });
     pe.addEventListener('click', e => { if (e.target === pe) closeEditor(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && pe.classList.contains('open')) closeEditor(); });
 

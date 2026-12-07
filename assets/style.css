@@ -385,7 +385,7 @@ audio{width:100%;height:34px;margin-top:6px}
 .photo-box:hover .adjust{opacity:1}
 .pe{display:none;position:fixed;inset:0;background:rgba(30,24,22,.72);z-index:85;place-items:center;padding:20px;backdrop-filter:blur(5px)}
 .pe.open{display:grid}
-.pe-inner{background:#FFFDF9;border-radius:20px;padding:20px;width:min(560px,96vw);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.pe-inner{background:#FFFDF9;border-radius:20px;padding:20px;width:min(560px,96vw);max-height:92vh;overflow-y:auto;box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .pe-inner h3{font-family:var(--serif);margin:0 0 4px}
 .pe-hint{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.7}
 .pe-frames{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
@@ -393,7 +393,7 @@ audio{width:100%;height:34px;margin-top:6px}
   font-size:11.5px;color:#6D5B52;transition:.2s}
 .pe-frames button:hover{border-color:var(--coral)}
 .pe-frames button.active{background:linear-gradient(120deg,var(--coral),var(--amber));color:#fff;border-color:transparent}
-.pe-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;
+.pe-stage{position:relative;width:100%;max-width:520px;margin:0 auto;border-radius:12px;overflow:hidden;
   background:linear-gradient(135deg,#F3E7D6,#EEDFCC);touch-action:none;cursor:grab}
 .pe-stage:active{cursor:grabbing}
 .pe-stage img{width:100%;height:100%;object-fit:contain;display:block;transform-origin:center center;
