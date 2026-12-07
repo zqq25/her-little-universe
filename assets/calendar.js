@@ -316,24 +316,26 @@
       g.fillText('给她的礼物 · ' + (G.cfg.name||'亲爱的你') + ' · ' + year, x, y);
     }
     async function drawPortraitPage(g, m, d, W, H) {
-      const M = Math.round(W*.085), color = SEASON_COLOR[SEASON(m)];
-      const pw = Math.round(W*.42), gap = Math.round(W*.06);
-      const rx = M+pw+gap, rw = W-M-rx;
+      const M = Math.round(W*.07), color = SEASON_COLOR[SEASON(m)];
+      const pw = Math.round(W*.40), rw = pw, rx = W-M-rw;
+      const ff = '"PingFang SC","Helvetica Neue",Arial,sans-serif';
       g.textAlign = 'left'; g.textBaseline = 'top';
-      const monthY = Math.round(H*.055);
+      const monthY = Math.round(H*.05);
       g.fillStyle = color; g.font = 'bold '+Math.round(W*.042)+'px "Songti SC","Noto Serif SC",serif';
       g.fillText(m + ' 月', M, monthY);
-      g.fillStyle = '#9A8278'; g.font = Math.round(W*.016)+'px sans-serif';
+      g.fillStyle = '#9A8278'; g.font = Math.round(W*.016)+'px '+ff;
       g.fillText(EN[m-1], M, monthY+Math.round(W*.05));
-      drawQuote(g, d.quote||QUOTES[m-1], M, monthY+Math.round(W*.085), pw, Math.round(W*.021), 3);
+      drawQuote(g, d.quote||QUOTES[m-1], M, monthY+Math.round(W*.085), W-2*M, Math.round(W*.021), 2);
 
-      const py = Math.round(H*.225), ph = Math.round(H*.46);
+      const py = Math.round(H*.19), ratio = d.frame ? ratioOf(d.frame,d.iw,d.ih) : 3/4;
+      const ph = Math.round(pw/ratio);
       await drawPhotoBox(g,d,M,py,pw,ph);
 
       const cy = py, cw = rw/7;
-      const small = Math.round(W*.014), big = Math.round(W*.028), rowH = Math.round(H*.055);
+      const small = Math.round(W*.014), big = Math.round(W*.028);
+      const rowH = Math.max(90, Math.round((ph - small*2.6 - big)/5.2));
       g.textAlign = 'center';
-      WD.forEach((t,i) => { g.fillStyle = '#9A8278'; g.font = small+'px sans-serif'; g.fillText(t,rx+cw*i+cw/2,cy); });
+      WD.forEach((t,i) => { g.fillStyle = '#9A8278'; g.font = small+'px '+ff; g.fillText(t,rx+cw*i+cw/2,cy); });
       g.strokeStyle = '#E5DCD2'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(rx,cy+small*1.9); g.lineTo(rx+rw,cy+small*1.9); g.stroke();
       const first = new Date(year,m-1,1), lead = (first.getDay()+6)%7, days = new Date(year,m,0).getDate();
@@ -346,23 +348,23 @@
           g.fillStyle = color;
           const rad = borderStyle === 'square' ? 0 : big*.5;
           rr(g,cx-big*.95,yy-big*.1,big*1.9,big*1.6,rad); g.fill(); g.fillStyle = '#fff';
-        } else g.fillStyle = we ? color : '#4A3A33';
-        g.font = 'bold '+big+'px sans-serif';
+        } else g.fillStyle = we ? color : '#8C8880';
+        g.font = big+'px '+ff;
         g.fillText(isB ? '♥' : String(day),cx,yy); idx++;
       }
 
-      const lineY = Math.round(H*.72);
+      const lineY = py+ph+Math.round(H*.03);
       g.strokeStyle = '#E5DCD2'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(rx,lineY); g.lineTo(rx+rw,lineY); g.stroke();
+      g.beginPath(); g.moveTo(M,lineY); g.lineTo(W-M,lineY); g.stroke();
       g.textAlign = 'left'; g.fillStyle = '#6B584E'; g.font = Math.round(W*.018)+'px "Songti SC",serif';
-      g.fillText('本月记事', rx, lineY+Math.round(H*.016));
+      g.fillText('本月记事', M, lineY+Math.round(H*.016));
       for (let i=0;i<3;i++) {
         const ly = lineY+Math.round(H*.055)+i*Math.round(H*.052);
-        g.beginPath(); g.moveTo(rx,ly); g.lineTo(rx+rw,ly); g.stroke();
+        g.beginPath(); g.moveTo(M,ly); g.lineTo(W-M,ly); g.stroke();
       }
-      g.textAlign = 'right'; g.fillStyle = '#B0A096'; g.font = Math.round(W*.014)+'px sans-serif';
-      g.fillText(year + '-' + String(m).padStart(2,'0'), rx+rw, H-Math.round(H*.035));
-      g.textAlign = 'left'; g.fillStyle = '#9A8278'; g.font = Math.round(W*.013)+'px sans-serif';
+      g.textAlign = 'right'; g.fillStyle = '#B0A096'; g.font = Math.round(W*.014)+'px '+ff;
+      g.fillText(year + '-' + String(m).padStart(2,'0'), W-M, H-Math.round(H*.035));
+      g.textAlign = 'left'; g.fillStyle = '#9A8278'; g.font = Math.round(W*.013)+'px '+ff;
       g.fillText('给她的礼物 · ' + (G.cfg.name||'亲爱的你') + ' · ' + year, M, H-Math.round(H*.035));
     }
     async function drawMonthPage(m, d, W, H, bgIm) {
