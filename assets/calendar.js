@@ -25,6 +25,9 @@
   document.addEventListener('DOMContentLoaded', () => {
     let year = Number(G.LS.get('calYear', 2027));
     let data = G.LS.get('calendar', {});
+    let printMode = G.LS.get('printMode', 'month');
+    $('printMode').value = printMode;
+    document.body.classList.toggle('print-year', printMode === 'year');
     const sel = $('yearSelect');
     for (let y = year - 2; y <= year + 4; y++) {
       const o = document.createElement('option'); o.value = y; o.textContent = y + ' 年';
@@ -128,6 +131,83 @@
         im.src = d.src;
       });
     }
+    /* 一页 12 个月的紧凑年历 */
+    async function drawYearPage() {
+      const W = 1240, H = 1754, c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const g = c.getContext('2d'), left = 50, top = 118, gap = 16, cols = 3;
+      const cw = (W-left*2-gap*(cols-1))/cols, ch = (H-top-50-gap*3)/4;
+      g.fillStyle = '#FFFDF9'; g.fillRect(0,0,W,H);
+      g.fillStyle = '#E8836F'; g.fillRect(0,0,W,18);
+      g.textBaseline = 'top'; g.fillStyle = '#4A3A33'; g.font = 'bold 42px "Songti SC","Noto Serif SC",serif';
+      g.fillText((G.cfg.name||'亲爱的你') + ' 的 ' + year + ' 年历',left,46);
+      for (let m = 1; m <= 12; m++) {
+        const i = m-1, col = i%3, row = Math.floor(i/3);
+        const x = left+col*(cw+gap), y = top+row*(ch+gap), d = data[key(m)] || {};
+        const color = { winter:'#7E96BC', spring:'#8FB89A', summer:'#E8A45C', autumn:'#C9815E' }[SEASON(m)];
+        g.fillStyle = '#FFFDF9'; roundRectPath(g,x,y,cw,ch,10); g.fill();
+        g.strokeStyle = '#E5DCD2'; g.lineWidth = 1; g.stroke();
+        g.fillStyle = color; g.fillRect(x,y,cw,6);
+        g.fillStyle = color; g.font = 'bold 28px "Songti SC",serif'; g.fillText(m + ' 月',x+14,y+14);
+        const px = x+14, py = y+52, pw = cw-28, ph = Math.min(130, ch*.4);
+        await new Promise(res => {
+          g.save(); roundRectPath(g,px,py,pw,ph,7); g.clip();
+          g.fillStyle = '#EFE6DA'; g.fillRect(px,py,pw,ph);
+          if (!d.src) { g.restore(); res(); return; }
+          const im = new Image();
+          im.onload = () => {
+            const k = Math.min(pw/im.width, ph/im.height), dw = im.width*k, dh = im.height*k;
+            g.drawImage(im,px+(pw-dw)/2,py+(ph-dh)/2,dw,dh); g.restore(); res();
+          };
+          im.onerror = () => { g.restore(); res(); };
+          im.src = d.src;
+        });
+        g.fillStyle = '#6B584E'; g.font = '18px "Songti SC",serif';
+        wrapLines(g,d.quote||QUOTES[m-1],cw-28).slice(0,2).forEach((ln,i) => g.fillText(ln,x+14,py+ph+10+i*24));
+        const first = new Date(year,m-1,1), lead = (first.getDay()+6)%7, days = new Date(year,m,0).getDate();
+        const bday = G.cfg.birthday ? (G.cfg.birthday.split('-')[1] == m ? Number(G.cfg.birthday.split('-')[2]) : 0) : 0;
+        const cy = py+ph+64, cwc = (cw-28)/7;
+        g.font = '12px sans-serif'; g.textAlign = 'center';
+        ['一','二','三','四','五','六','日'].forEach((w,i) => { g.fillStyle = '#9A8278'; g.fillText(w,x+14+cwc*i+cwc/2,cy); });
+        let idx = lead;
+        for (let day = 1; day <= days; day++) {
+          const cc = idx%7, rr = Math.floor(idx/7), cx = x+14+cwc*cc+cwc/2, yy = cy+18+rr*17;
+          if (yy+16 > y+ch) break;
+          g.fillStyle = day === bday ? color : (cc >= 5 ? color : '#6B584E');
+          g.fillText(day === bday ? '♥' : String(day),cx,yy); idx++;
+        }
+        g.textAlign = 'left';
+      }
+      return c;
+    }
+
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
+    let lastBlob = null, lastFilename = '';
+    function openPdfView(blob, filename) {
+      lastBlob = blob; lastFilename = filename;
+      const url = URL.createObjectURL(blob);
+      $('pdfFrame').src = url;
+      $('pdfViewHint').textContent = '预览已打开。点「系统分享」保存到手机文件；若看不到内容，点「新窗口打开」后长按保存。';
+      $('pdfView').classList.add('open');
+      $('pdfShare').onclick = async () => {
+        const file = new File([blob],filename,{ type:'application/pdf' });
+        if (!navigator.canShare || !navigator.canShare({ files:[file] })) return G.toast('这台设备不支持系统分享，请用「新窗口打开」');
+        try { await navigator.share({ files:[file], title:filename }); } catch (e) { if (e.name !== 'AbortError') G.toast('分享失败，请用「新窗口打开」'); }
+      };
+      $('pdfOpen').onclick = () => window.open(url,'_blank');
+      $('pdfViewClose').onclick = () => { $('pdfView').classList.remove('open'); $('pdfFrame').src = ''; };
+    }
+    function deliverPDF(pdf, filename) {
+      const blob = pdf.output('blob');
+      if (!isMobile) {
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        G.toast('PDF 已下载 ♡'); return;
+      }
+      openPdfView(blob,filename);
+    }
     function exportPDF() {
       const btn = $('pdfBtn'); if (!btn) return;
       const old = btn.textContent; btn.disabled = true; btn.textContent = '生成中…';
@@ -135,14 +215,19 @@
         const jsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!jsPDF) throw new Error('PDF 组件未加载');
         const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
-        const W = 1240, H = 1754;
-        for (let m = 1; m <= 12; m++) {
-          const cv = await drawMonthPage(m, data[key(m)] || {}, W, H);
-          if (m > 1) pdf.addPage();
+        const suffix = printMode === 'year' ? '年历一页12月' : '月历一页1月';
+        if (printMode === 'year') {
+          const cv = await drawYearPage();
           pdf.addImage(cv.toDataURL('image/jpeg',0.9),'JPEG',0,0,210,297,undefined,'FAST');
+        } else {
+          const W = 1240, H = 1754;
+          for (let m = 1; m <= 12; m++) {
+            const cv = await drawMonthPage(m, data[key(m)] || {}, W, H);
+            if (m > 1) pdf.addPage();
+            pdf.addImage(cv.toDataURL('image/jpeg',0.9),'JPEG',0,0,210,297,undefined,'FAST');
+          }
         }
-        pdf.save((G.cfg.name||'她') + '的' + year + '年历.pdf');
-        G.toast('PDF 已生成，去下载里看看 ♡');
+        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf');
       }).catch(e => { console.error(e); G.toast('生成失败：' + e.message); })
         .then(() => { btn.disabled = false; btn.textContent = old; });
     }
@@ -285,6 +370,11 @@
       data[key(m)] = Object.assign({}, data[key(m)], { quote: text || QUOTES[m-1] }); save();
     }, true);
     sel.addEventListener('change', () => { year = Number(sel.value); G.LS.set('calYear', year); render(); });
+    $('printMode').addEventListener('change', e => {
+      printMode = e.target.value; G.LS.set('printMode', printMode);
+      document.body.classList.toggle('print-year', printMode === 'year');
+      G.toast(printMode === 'year' ? '已选：一页 12 个月' : '已选：一页 1 个月');
+    });
     $('pdfBtn').addEventListener('click', exportPDF);
     $('printBtn').addEventListener('click', () => window.print());
     render();
