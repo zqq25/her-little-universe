@@ -37,9 +37,22 @@
     function dims(src) {
       return new Promise(res => { const im = new Image(); im.onload = () => res([im.width, im.height]); im.onerror = () => res([4, 3]); im.src = src; });
     }
-    /* 以 4:3 相框为基准：把「完整显示」放大到刚好铺满所需的倍数 */
-    function coverZoom(w, h) {
-      const a = 4 / w, b = 3 / h;
+    /* 相框比例：自动时按照片宽高比选择竖版 / 方形 / 横版 */
+    function ratioOf(frame, w, h) {
+      if (frame === 'portrait') return 3 / 4;
+      if (frame === 'square') return 1;
+      if (frame === 'landscape' || !w || !h) return 4 / 3;
+      const r = w / h;
+      return r < 0.92 ? 3 / 4 : (r > 1.35 ? 4 / 3 : 1);
+    }
+    function cssRatio(r) {
+      if (Math.abs(r - 4 / 3) < .001) return '4 / 3';
+      if (Math.abs(r - 3 / 4) < .001) return '3 / 4';
+      return '1 / 1';
+    }
+    /* 把「完整显示」放大到刚好铺满相框所需的倍数 */
+    function coverZoom(w, h, ratio) {
+      const a = ratio / w, b = 1 / h;
       return Math.max(1, Math.min(4, Math.max(a, b) / Math.min(a, b)));
     }
     function transformCSS(d) {
@@ -66,12 +79,14 @@
       $('calYearTitle').textContent = year;
       for (let m = 1; m <= 12; m++) {
         const k = key(m), d = data[k] || {}, season = SEASON(m);
+        const ratio = ratioOf(d.frame, d.iw, d.ih);
+        const boxStyle = d.frame ? ' style="--frame:' + cssRatio(ratio) + '"' : '';
         const card = document.createElement('article');
         card.className = 'month-card'; card.dataset.season = season;
         card.innerHTML =
           '<div class="mc-deco">' + DECO[m-1] + '</div>' +
           '<div class="mh"><b>' + m + ' 月</b><span>' + EN[m-1] + '</span></div>' +
-          '<label class="photo-box" title="点击替换照片">' +
+          '<label class="photo-box"' + boxStyle + ' title="点击替换照片">' +
             (d.src ? '<img src="' + d.src + '" alt="' + m + '月的照片" style="' + transformCSS(d) + '">' :
               '<div class="ph"><b>📷</b>点这里放上她的照片</div>') +
             '<span class="change">更换照片 ✎</span>' +
@@ -85,24 +100,48 @@
       }
     }
 
-    /* ---------- 照片位置/缩放编辑器 ---------- */
+    /* ---------- 照片相框 / 位置 / 缩放编辑器 ---------- */
     const pe = $('pe'), peStage = $('peStage'), peImg = $('peImg');
     let edit = null, dragStart = null;
     function paintPreview() {
       if (!edit) return;
+      const r = ratioOf(edit.frame, edit.iw, edit.ih);
+      peStage.style.aspectRatio = cssRatio(r);
       peImg.style.transform = 'translate(' + edit.x + '%,' + edit.y + '%) scale(' + edit.zoom + ')';
+      document.querySelectorAll('#peFrames button').forEach(b => b.classList.toggle('active', b.dataset.frame === edit.frame));
       $('peZoom').value = edit.zoom;
       $('peZoomVal').textContent = Math.round(edit.zoom * 100) + '%';
     }
+    function autoFit() {
+      if (!edit) return;
+      const w = edit.iw || 4, h = edit.ih || 3;
+      edit.frame = 'auto'; edit.zoom = coverZoom(w, h, ratioOf('auto', w, h));
+      edit.x = 0; edit.y = 0; paintPreview();
+    }
     function openEditor(m) {
       const d = data[key(m)]; if (!d || !d.src) return;
-      edit = { m, src: d.src, zoom: d.zoom == null ? 1 : d.zoom, x: d.x || 0, y: d.y || 0 };
-      peImg.src = d.src; paintPreview(); pe.classList.add('open');
+      edit = { m, src: d.src, iw: d.iw || 0, ih: d.ih || 0, frame: d.frame || 'auto',
+        zoom: d.zoom == null ? 1 : d.zoom, x: d.x || 0, y: d.y || 0 };
+      peImg.src = d.src;
+      dims(d.src).then(wh => {
+        if (!edit || edit.src !== d.src) return;
+        edit.iw = wh[0]; edit.ih = wh[1];
+        if (d.zoom == null) edit.zoom = coverZoom(wh[0], wh[1], ratioOf(edit.frame, wh[0], wh[1]));
+        paintPreview();
+      });
+      paintPreview(); pe.classList.add('open');
     }
     function closeEditor() { pe.classList.remove('open'); edit = null; dragStart = null; }
     $('monthGrid').addEventListener('click', e => {
       const b = e.target.closest('[data-adjust]'); if (!b) return;
       e.preventDefault(); e.stopPropagation(); openEditor(Number(b.dataset.adjust));
+    });
+    $('peFrames').addEventListener('click', e => {
+      const b = e.target.closest('[data-frame]'); if (!b || !edit) return;
+      edit.frame = b.dataset.frame;
+      const w = edit.iw || 4, h = edit.ih || 3;
+      edit.zoom = coverZoom(w, h, ratioOf(edit.frame, w, h));
+      edit.x = 0; edit.y = 0; paintPreview();
     });
     $('peZoom').addEventListener('input', e => { if (!edit) return; edit.zoom = Number(e.target.value); paintPreview(); });
     peStage.addEventListener('pointerdown', e => {
@@ -121,15 +160,17 @@
     $('peSave').onclick = () => {
       if (!edit) return;
       const k = key(edit.m);
-      data[k] = Object.assign({}, data[k], { src: edit.src, zoom: edit.zoom, x: edit.x, y: edit.y });
-      save(); closeEditor(); render(); G.toast('照片位置调好啦 ♡');
+      data[k] = Object.assign({}, data[k], { src: edit.src, iw: edit.iw, ih: edit.ih,
+        frame: edit.frame, zoom: edit.zoom, x: edit.x, y: edit.y });
+      save(); closeEditor(); render(); G.toast('照片调好啦 ♡');
     };
+    $('peFit').onclick = autoFit;
     $('peReset').onclick = () => { if (!edit) return; edit.zoom = 1; edit.x = 0; edit.y = 0; paintPreview(); };
     $('peRemove').onclick = () => {
       if (!edit) return;
       const k = key(edit.m), d = Object.assign({}, data[k]);
-      delete d.src; delete d.zoom; delete d.x; delete d.y; data[k] = d;
-      save(); closeEditor(); render(); G.toast('照片已移除');
+      delete d.src; delete d.iw; delete d.ih; delete d.frame; delete d.zoom; delete d.x; delete d.y;
+      data[k] = d; save(); closeEditor(); render(); G.toast('照片已移除');
     };
     $('peCancel').onclick = closeEditor;
     pe.addEventListener('click', e => { if (e.target === pe) closeEditor(); });
@@ -139,9 +180,10 @@
       if (!e.target.matches('input[type=file]')) return;
       const f = e.target.files[0], m = e.target.dataset.month; if (!f) return;
       G.readImage(f, 1000).then(async src => {
-        const wh = await dims(src), z = coverZoom(wh[0], wh[1]);
-        data[key(m)] = Object.assign({}, data[key(m)], { src, zoom: z, x: 0, y: 0 });
-        save(); render(); G.toast(m + '月的照片换好啦，可以点「调整」改位置 ♡');
+        const wh = await dims(src);
+        data[key(m)] = Object.assign({}, data[key(m)], { src, iw: wh[0], ih: wh[1], frame: 'auto',
+          zoom: coverZoom(wh[0], wh[1], ratioOf('auto', wh[0], wh[1])), x: 0, y: 0 });
+        save(); render(); G.toast(m + '月的照片换好啦，可以点「调整」换相框 ♡');
       }).catch(err => G.toast(err.message));
     });
     $('monthGrid').addEventListener('blur', e => {

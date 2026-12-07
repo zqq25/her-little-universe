@@ -221,7 +221,7 @@ audio{width:100%;height:34px;margin-top:6px}
 .cal-top h1 em{font-style:normal;color:var(--coral)}
 .cal-top .ctl{display:flex;gap:8px;align-items:center}
 .cal-top select{width:auto}
-.month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.month-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-items:start}
 @media(max-width:980px){.month-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.month-grid{grid-template-columns:1fr}}
 .month-card{background:#FFFDF9;border-radius:20px;padding:18px;box-shadow:var(--shadow);border-top:6px solid var(--season);
@@ -230,7 +230,7 @@ audio{width:100%;height:34px;margin-top:6px}
 .month-card .mh{display:flex;align-items:baseline;gap:9px;margin-bottom:12px}
 .month-card .mh b{font-family:var(--serif);font-size:26px;color:var(--season)}
 .month-card .mh span{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
-.photo-box{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;cursor:pointer;
+.photo-box{position:relative;width:100%;aspect-ratio:var(--frame,4/3);border-radius:12px;overflow:hidden;cursor:pointer;
   background:linear-gradient(135deg,var(--season-soft),rgba(255,255,255,.6));display:grid;place-items:center}
 .photo-box img{width:100%;height:100%;object-fit:cover;display:block}
 .photo-box .ph{color:#7B665B;font-size:12px;text-align:center;line-height:1.8;padding:12px}
@@ -387,7 +387,12 @@ audio{width:100%;height:34px;margin-top:6px}
 .pe.open{display:grid}
 .pe-inner{background:#FFFDF9;border-radius:20px;padding:20px;width:min(560px,96vw);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .pe-inner h3{font-family:var(--serif);margin:0 0 4px}
-.pe-hint{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.7}
+.pe-hint{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.7}
+.pe-frames{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.pe-frames button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;
+  font-size:11.5px;color:#6D5B52;transition:.2s}
+.pe-frames button:hover{border-color:var(--coral)}
+.pe-frames button.active{background:linear-gradient(120deg,var(--coral),var(--amber));color:#fff;border-color:transparent}
 .pe-stage{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;
   background:linear-gradient(135deg,#F3E7D6,#EEDFCC);touch-action:none;cursor:grab}
 .pe-stage:active{cursor:grabbing}
