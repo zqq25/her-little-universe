@@ -26,8 +26,44 @@
     let year = Number(G.LS.get('calYear', 2027));
     let data = G.LS.get('calendar', {});
     let printMode = G.LS.get('printMode', 'month');
+    let borderStyle = G.LS.get('borderStyle', 'round');
+    let bgStyle = G.LS.get('bgStyle', 'cream');
+    let customBg = G.LS.get('customBg', '');
     $('printMode').value = printMode;
+    $('borderStyle').value = borderStyle;
+    $('bgStyle').value = bgStyle;
     document.body.classList.toggle('print-year', printMode === 'year');
+    function makeBg(kind) {
+      const c = document.createElement('canvas'); c.width = c.height = 200;
+      const g = c.getContext('2d');
+      if (kind === 'paper') {
+        g.fillStyle = '#F6EBDA'; g.fillRect(0,0,200,200);
+        g.strokeStyle = 'rgba(150,110,80,.07)';
+        for (let y=0;y<200;y+=8) { g.beginPath(); g.moveTo(0,y); g.lineTo(200,y); g.stroke(); }
+      } else if (kind === 'grid') {
+        g.fillStyle = '#FFFCF5'; g.fillRect(0,0,200,200);
+        g.strokeStyle = 'rgba(150,120,90,.13)';
+        for (let i=0;i<=200;i+=25) { g.beginPath(); g.moveTo(i,0); g.lineTo(i,200); g.moveTo(0,i); g.lineTo(200,i); g.stroke(); }
+      } else if (kind === 'blush') {
+        const gr = g.createLinearGradient(0,0,200,200); gr.addColorStop(0,'#FFF3F0'); gr.addColorStop(1,'#FCE6E8');
+        g.fillStyle = gr; g.fillRect(0,0,200,200);
+      } else if (kind === 'night') {
+        const gr = g.createLinearGradient(0,0,200,200); gr.addColorStop(0,'#F0EEFA'); gr.addColorStop(1,'#E4E8F5');
+        g.fillStyle = gr; g.fillRect(0,0,200,200);
+        g.fillStyle = 'rgba(120,120,180,.45)';
+        for (let i=0;i<24;i++) { g.beginPath(); g.arc((i*67)%200,(i*41)%200,1.2,0,Math.PI*2); g.fill(); }
+      }
+      return c.toDataURL('image/png');
+    }
+    const presetBg = { paper: makeBg('paper'), grid: makeBg('grid'), blush: makeBg('blush'), night: makeBg('night') };
+    function applyStyle() {
+      document.body.classList.toggle('bg-custom', bgStyle !== 'cream');
+      document.body.classList.toggle('border-square', borderStyle === 'square');
+      const src = bgStyle === 'custom' ? customBg : presetBg[bgStyle];
+      document.body.style.setProperty('--custom-bg', src ? 'url(' + src + ')' : 'none');
+      document.body.style.setProperty('--bg-size', (bgStyle === 'grid' || bgStyle === 'paper') ? '200px 200px' : 'cover');
+    }
+    applyStyle();
     const sel = $('yearSelect');
     for (let y = year - 2; y <= year + 4; y++) {
       const o = document.createElement('option'); o.value = y; o.textContent = y + ' 年';
@@ -210,28 +246,48 @@
       }
       openPdfView(blob, filename, pages);
     }
+    async function capturePages() {
+      if (!window.html2canvas) throw new Error('截图组件未加载');
+      const boxes = Array.from(document.querySelectorAll('.photo-box'));
+      const saved = boxes.map(el => [el.style.height, el.style.aspectRatio]);
+      boxes.forEach(el => {
+        const input = el.querySelector('input[type=file]');
+        const d = data[key(Number(input.dataset.month))] || {};
+        const ratio = ratioOf(d.frame, d.iw, d.ih);
+        el.style.height = Math.round(el.clientWidth / ratio) + 'px';
+        el.style.aspectRatio = 'auto';
+      });
+      document.body.classList.add('capturing');
+      const out = [];
+      try {
+        const targets = printMode === 'year' ? [$('monthGrid')] : Array.from(document.querySelectorAll('.month-card'));
+        for (const el of targets) {
+          const cv = await window.html2canvas(el, { backgroundColor:'#FFFDF9', scale:2, useCORS:true, logging:false });
+          out.push({ data: cv.toDataURL('image/jpeg',0.92), w: cv.width, h: cv.height });
+        }
+      } finally {
+        document.body.classList.remove('capturing');
+        boxes.forEach((el,i) => { el.style.height = saved[i][0]; el.style.aspectRatio = saved[i][1]; });
+      }
+      return out;
+    }
     function exportPDF() {
       const btn = $('pdfBtn'); if (!btn) return;
       const old = btn.textContent; btn.disabled = true; btn.textContent = '生成中…';
       Promise.resolve().then(async () => {
         const jsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!jsPDF) throw new Error('PDF 组件未加载');
+        const pages = await capturePages();
         const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+        pages.forEach((p, i) => {
+          if (i > 0) pdf.addPage();
+          const r = p.w / p.h;
+          let w = 210, h = 210 / r;
+          if (h > 297) { h = 297; w = 297 * r; }
+          pdf.addImage(p.data,'JPEG',(210-w)/2,(297-h)/2,w,h,undefined,'FAST');
+        });
         const suffix = printMode === 'year' ? '年历一页12月' : '月历一页1月';
-        const pages = [];
-        if (printMode === 'year') {
-          const im = (await drawYearPage()).toDataURL('image/jpeg',0.9);
-          pages.push(im); pdf.addImage(im,'JPEG',0,0,210,297,undefined,'FAST');
-        } else {
-          const W = 1240, H = 1754;
-          for (let m = 1; m <= 12; m++) {
-            const im = (await drawMonthPage(m, data[key(m)] || {}, W, H)).toDataURL('image/jpeg',0.9);
-            pages.push(im);
-            if (m > 1) pdf.addPage();
-            pdf.addImage(im,'JPEG',0,0,210,297,undefined,'FAST');
-          }
-        }
-        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf', pages);
+        deliverPDF(pdf, (G.cfg.name||'她') + '的' + year + suffix + '.pdf', pages.map(p => p.data));
       }).catch(e => { console.error(e); G.toast('生成失败：' + e.message); })
         .then(() => { btn.disabled = false; btn.textContent = old; });
     }
@@ -378,6 +434,26 @@
       printMode = e.target.value; G.LS.set('printMode', printMode);
       document.body.classList.toggle('print-year', printMode === 'year');
       G.toast(printMode === 'year' ? '已选：一页 12 个月' : '已选：一页 1 个月');
+    });
+    $('borderStyle').addEventListener('change', e => {
+      borderStyle = e.target.value; G.LS.set('borderStyle', borderStyle); applyStyle(); G.toast('边框已切换');
+    });
+    $('bgStyle').addEventListener('change', e => {
+      bgStyle = e.target.value; G.LS.set('bgStyle', bgStyle);
+      if (bgStyle === 'custom' && !customBg) return G.toast('点右边的「上传底图」选一张图片');
+      applyStyle();
+    });
+    $('bgFile').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      G.readImage(f, 1600).then(src => {
+        customBg = src; bgStyle = 'custom';
+        G.LS.set('customBg', customBg); G.LS.set('bgStyle', bgStyle);
+        $('bgStyle').value = 'custom'; applyStyle(); G.toast('底图换好啦');
+      }).catch(err => G.toast(err.message));
+      e.target.value = '';
+    });
+    $('bgClear').addEventListener('click', () => {
+      bgStyle = 'cream'; G.LS.set('bgStyle', bgStyle); $('bgStyle').value = 'cream'; applyStyle(); G.toast('已恢复默认底图');
     });
     $('pdfBtn').addEventListener('click', exportPDF);
     $('printBtn').addEventListener('click', () => window.print());

@@ -241,9 +241,22 @@ audio{width:100%;height:34px;margin-top:6px}
 .photo-box:hover .change{opacity:1}
 .quote{font-family:var(--serif);font-size:13px;line-height:1.85;color:#6B584E;margin:14px 2px 12px;min-height:50px}
 .quote:before{content:"“";color:var(--season);font-size:20px;line-height:0;vertical-align:-6px;margin-right:2px}
-.mini-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:10.5px}
-.mini-cal .wd{color:var(--muted);font-size:9.5px;padding:3px 0}
-.mini-cal .d{padding:4px 0;border-radius:6px;color:#6B584E}
+.mini-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12.5px}
+.mini-cal .wd{color:var(--muted);font-size:10.5px;padding:4px 0}
+.mini-cal .d{padding:5px 0;border-radius:6px;color:#6B584E}
+.bg-paper .month-card{background:#F6EBDA}
+.bg-grid .month-card{background:
+  repeating-linear-gradient(0deg,rgba(150,120,90,.09) 0 1px,transparent 1px 24px),
+  repeating-linear-gradient(90deg,rgba(150,120,90,.09) 0 1px,transparent 1px 24px),#FFFCF5}
+.bg-blush .month-card{background:linear-gradient(150deg,#FFF3F0,#FCE6E8)}
+.bg-night .month-card{background:
+  radial-gradient(2px 2px at 20% 30%,rgba(120,120,180,.45) 50%,transparent 51%) 0 0/42px 42px,
+  linear-gradient(160deg,#F0EEFA,#E4E8F5)}
+.bg-custom .month-card{background-image:var(--custom-bg);background-size:var(--bg-size,cover);
+  background-repeat:repeat;background-position:center;background-color:#FFFDF9}
+.border-square .month-card,.border-square .photo-box,.border-square .photo-box img,
+.border-square .mini-cal .d,.border-square .season-tag{border-radius:0}
+body.capturing .adjust,body.capturing .change,body.capturing .foot span:last-child{display:none!important}
 .mini-cal .d.we{color:var(--season)}
 .mini-cal .d.bday{background:var(--season);color:#fff;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .mini-cal .d.blank{visibility:hidden}

@@ -24,6 +24,18 @@
     </div>
   </div>
   <p class="hint" style="margin:-12px 0 22px">点击每月的照片可以替换；鼠标移到照片上点「调整」，可以切换横版/竖版/方形相框、缩放和拖动位置。相框默认按照片方向自动识别。点击语录可直接修改。先选「一页 1 个月」或「一页 12 个月」，再生成 PDF；手机上会在页面内显示每一页预览，可系统分享或长按图片保存，不会再跳转空白页；「系统打印」留给电脑浏览器。</p>
+  <div class="row cal-options" style="margin:-8px 0 18px">
+    <label class="field" style="margin:0;min-width:150px"><span>边框形状</span><select id="borderStyle">
+      <option value="round">圆角（默认）</option><option value="square">直角</option>
+    </select></label>
+    <label class="field" style="margin:0;min-width:170px"><span>年历底图</span><select id="bgStyle">
+      <option value="cream">奶油白（默认）</option><option value="paper">牛皮纸</option>
+      <option value="grid">方格纸</option><option value="blush">浅粉</option><option value="night">星夜</option>
+      <option value="custom">自定义上传</option>
+    </select></label>
+    <label class="btn ghost sm" for="bgFile">上传底图</label><input type="file" id="bgFile" accept="image/*" hidden>
+    <button class="btn ghost sm" id="bgClear">恢复默认</button>
+  </div>
   <div class="month-grid" id="monthGrid"></div>
 </div>
 <button class="to-top" id="toTop" title="回到顶部">↑</button>
@@ -66,6 +78,7 @@
 <div class="toast" id="toast"></div>
 <script src="assets/core.js"></script>
 <script src="assets/jspdf.umd.min.js"></script>
+<script src="assets/html2canvas.min.js"></script>
 <script src="assets/calendar.js"></script>
 </body>
 </html>
