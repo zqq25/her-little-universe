@@ -3,7 +3,69 @@
   'use strict';
   const $ = id => document.getElementById(id);
 
-  document.addEventListener('DOMContentLoaded', () => {
+  /* 公共旋律播放器：点歌台与成长动画共用一套 AudioContext */
+  G.music = (function () {
+    const MELODIES = {
+      birthday: { name:'生日快乐歌', by:'传统旋律', notes:[[392,.5],[392,.5],[440,1],[392,1],[523,1],[494,2],[392,.5],[392,.5],[440,1],[392,1],[587,1],[523,2],[392,.5],[392,.5],[784,1],[659,1],[523,1],[494,1],[440,2],[698,.5],[698,.5],[659,1],[523,1],[587,1],[523,2]] },
+      twinkle: { name:'小星星', by:'莫扎特', notes:[[523,.5],[523,.5],[784,.5],[784,.5],[880,.5],[880,.5],[784,1],[698,.5],[698,.5],[659,.5],[659,.5],[587,.5],[587,.5],[523,1]] },
+      ode: { name:'欢乐颂', by:'贝多芬', notes:[[392,1],[392,1],[440,1],[494,1],[494,1],[440,1],[392,1],[349,1],[330,1],[330,1],[349,1],[392,1],[392,1.5],[349,.5],[349,2]] },
+      canon: { name:'卡农片段', by:'帕赫贝尔', notes:[[494,.75],[370,.25],[440,.5],[494,.5],[587,1],[494,1],[370,.5],[440,.5],[494,.5],[587,.5],[659,1],[587,.5],[494,.5]] },
+      chiptune: { name:'专属小旋律', by:'为你生成', notes:[[523,.25],[659,.25],[784,.25],[1047,.5],[988,.25],[784,.25],[880,.5],[659,.25],[698,.25],[784,.5],[1047,.75],[0,.25],[880,.5],[784,.5],[659,1]] }
+    };
+    let ctx = null, bgmTimer = null, bgmNodes = [], bgmOn = false;
+    function getCtx() {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+    function tone(c, freq, t, dur, vol) {
+      if (!freq) return null;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.92);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur);
+      return { o, g };
+    }
+    const length = notes => notes.reduce((s, n) => s + n[1], 0);
+    function play(key, el) {
+      try {
+        const c = getCtx(), notes = (MELODIES[key] || MELODIES.chiptune).notes;
+        let t = c.currentTime + 0.06;
+        notes.forEach(([f, d]) => { tone(c, f, t, d, .13); t += d; });
+        document.querySelectorAll('.song').forEach(s => s.classList.remove('playing'));
+        if (el) el.classList.add('playing');
+        if ($('nowPlaying')) $('nowPlaying').textContent = '♪ 正在播放：' + (el ? el.querySelector('b').textContent : '小旋律');
+        setTimeout(() => document.querySelectorAll('.song').forEach(s => s.classList.remove('playing')), (t - c.currentTime) * 1000);
+      } catch (e) { G.toast('浏览器暂时不让播放呢'); }
+    }
+    function stopBgm() {
+      bgmOn = false; clearTimeout(bgmTimer); bgmTimer = null;
+      bgmNodes.forEach(n => {
+        try { n.g.gain.cancelScheduledValues(0); n.g.gain.setValueAtTime(0.0001, ctx ? ctx.currentTime : 0); n.o.stop(); } catch (e) {}
+      });
+      bgmNodes = [];
+    }
+    function startBgm(key) {
+      stopBgm();
+      try {
+        const c = getCtx(), notes = (MELODIES[key] || MELODIES.canon).notes, dur = length(notes);
+        bgmOn = true;
+        const loop = () => {
+          if (!bgmOn) return;
+          let t = c.currentTime + 0.05;
+          notes.forEach(([f, d]) => { const n = tone(c, f, t, d, .055); if (n) bgmNodes.push(n); t += d; });
+          if (bgmNodes.length > 240) bgmNodes = bgmNodes.slice(-120);
+          bgmTimer = setTimeout(loop, dur * 1000 - 100);
+        };
+        loop();
+      } catch (e) { bgmOn = false; }
+    }
+    return { MELODIES, play, startBgm, stopBgm, isBgmOn: () => bgmOn };
+  })();
+
+  document.addEventListener('DOMContentLoaded', () => G.media.ready.then(() => {
 
     /* ---------- 年历缩略预览 ---------- */
     (function preview() {
@@ -109,7 +171,19 @@
         ];
         G.LS.set('memories', items); G.LS.set('memSeeded', true);
       }
-      const save = () => G.LS.set('memories', items);
+      /* 时间线自动排序：解析「7 岁 / 2013 年」里的数字，纯文字按语义与添加顺序 */
+      function ageKey(age, i) {
+        const s = String(age || ''), m = s.match(/(\d+(?:\.\d+)?)/);
+        if (m) { const n = Number(m[1]); return n >= 1900 ? n : 1900 + n; }
+        if (/现在|如今|今天|长大|成年/.test(s)) return 9999;
+        if (/很小|小时候|出生|婴儿|襁褓/.test(s)) return 0;
+        return 1000 + i;
+      }
+      function sortItems() {
+        items = items.map((it, i) => ({ it, k: ageKey(it.age, i) }))
+          .sort((a, b) => a.k - b.k).map(o => o.it);
+      }
+      const save = () => { sortItems(); const ok = G.LS.set('memories', items); if (ok) window.dispatchEvent(new Event('gift:storage')); return ok; };
       let editing = null, pendingSrc = null;
 
       function resetForm() {
@@ -119,11 +193,12 @@
       }
       function render() {
         const box = $('memTimeline');
-        $('memCount').textContent = items.length ? '一共 ' + items.length + ' 页回忆，按时间排列。' : '还没有回忆，先写一段吧。';
+        sortItems();
+        $('memCount').textContent = items.length ? '一共 ' + items.length + ' 页回忆，已按时间自动排好。' : '还没有回忆，先写一段吧。';
         if (!items.length) { box.innerHTML = '<div class="empty">时间线还是空的。</div>'; return; }
         box.innerHTML = items.map((it, i) =>
           '<div class="tl-item"><div class="tl-dot"></div><div class="tl-card">' +
-          (it.src ? '<img class="tl-photo" src="' + it.src + '" data-zoom="' + it.id + '" alt="回忆照片">' : '') +
+          (it.src ? '<img class="tl-photo" src="' + G.media.url(it.src) + '" data-zoom="' + it.id + '" alt="回忆照片">' : '') +
           '<div class="tl-age">' + G.esc(it.age || '那一年') + '</div>' +
           '<div class="tl-title">' + G.esc(it.title || '一段回忆') + '</div>' +
           '<div class="tl-text">' + G.esc(it.text) + '</div>' +
@@ -135,21 +210,25 @@
         if (!title && !text) return G.toast('写点什么再收进来吧');
         let src = pendingSrc;
         const f = $('memFile').files[0];
-        if (f) { try { src = await G.readImage(f, 900); } catch (e) { return G.toast(e.message); } }
+        if (f) { try { src = await G.media.save(await G.readImage(f, 900)); } catch (e) { return G.toast(e.message); } }
+        let dropped = null;
         if (editing) {
           const it = items.find(x => x.id === editing);
-          if (it) Object.assign(it, { age, title, text, src: src || it.src });
+          if (it) { dropped = src && src !== it.src ? it.src : null; Object.assign(it, { age, title, text, src: src || it.src }); }
           resetForm(); G.toast('这一页改好啦');
         } else {
           items.push({ id: G.uid(), age, title, text, src: src || '' });
           G.toast('又收进一段回忆 🌱');
         }
-        save(); render();
+        save(); if (dropped) G.media.del(dropped); render();
       };
       $('memReset').onclick = () => { resetForm(); G.toast('可以写新的一段了'); };
       $('memTimeline').addEventListener('click', e => {
         if (e.target.dataset.del) {
-          items = items.filter(x => x.id !== e.target.dataset.del); save(); render(); return;
+          const gone = items.find(x => x.id === e.target.dataset.del);
+          items = items.filter(x => x.id !== e.target.dataset.del); save(); render();
+          if (gone && gone.src) G.media.del(gone.src);
+          return;
         }
         if (e.target.dataset.edit) {
           const it = items.find(x => x.id === e.target.dataset.edit); if (!it) return;
@@ -161,7 +240,7 @@
         }
         if (e.target.dataset.zoom) {
           const it = items.find(x => x.id === e.target.dataset.zoom);
-          if (it) { $('modalImg').src = it.src; $('modal').classList.add('open'); }
+          if (it) { $('modalImg').src = G.media.url(it.src); $('modal').classList.add('open'); }
         }
       });
       render();
@@ -284,7 +363,7 @@
           {k:'heart',label:'♥️',s:160,c:'#E8836F'},{k:'sparkles',label:'✨',s:160,c:'#BBA8D6'}
         ],
         retro: [
-          {k:'date',t:'2027.05.20',label:'日期戳',s:80,c:'#4A3A33'},{k:'label',t:'DUMP!',label:'DUMP!',s:90,c:'#E8836F'},
+          {k:'date',t:G.defaultYear() + '.05.20',label:'日期戳',s:80,c:'#4A3A33'},{k:'label',t:'DUMP!',label:'DUMP!',s:90,c:'#E8836F'},
           {k:'pixel',label:'▦',s:140,c:'#8FA9C4'},{k:'tapeText',t:'MEMORY',label:'TAPE',s:80,c:'#6D5B52'},
           {k:'emoji',t:'📼',s:120},{k:'emoji',t:'🗓️',s:110},
           {k:'label',t:'LOVE',label:'LOVE',s:80,c:'#BBA8D6'},{k:'date',t:'MAY',label:'MAY',s:80,c:'#fff'}
@@ -489,10 +568,10 @@
       renderGrid(); sync(); render();
     })();
 
-    /* ---------- 成长幻灯片 ---------- */
+    /* ---------- 成长幻灯片（带背景旋律） ---------- */
     (function story() {
       if (!$('storyStage')) return;
-      let slides = [], idx = 0, timer = null, paused = false;
+      let slides = [], idx = 0, timer = null, paused = false, musicWanted = true;
       const stage = $('storyStage'), overlay = $('story'), DURATION = 4300;
 
       function buildSlides() {
@@ -500,9 +579,14 @@
         slides = [{ age:'A LITTLE GIRL', title:'她的小时候', emoji:'🌱',
           text:'从很小很小的时候，到今天。\n这一页一页，都是你长大的样子。' }];
         items.forEach(it => slides.push({ age: it.age || '那一年', title: it.title || '一段回忆',
-          text: it.text || '', src: it.src, emoji:'📷' }));
+          text: it.text || '', src: G.media.url(it.src), emoji:'📷' }));
         slides.push({ age:'HAPPY BIRTHDAY', title:'生日快乐，' + name, emoji:'♡',
           text:'愿你记得来时的路，也永远相信前面还有好多的好日子。\n\n今天，我们认真替你庆祝。' });
+      }
+      function syncMusic() {
+        if (musicWanted && !paused && overlay.classList.contains('open')) G.music.startBgm('canon');
+        else G.music.stopBgm();
+        if ($('storyMusic')) $('storyMusic').textContent = musicWanted ? '♪ 音乐开' : '♪ 音乐关';
       }
       function render() {
         const s = slides[idx];
@@ -516,17 +600,21 @@
       function schedule() { clearTimeout(timer); if (!paused) timer = setTimeout(next, DURATION); }
       function next() { idx = (idx+1) % slides.length; render(); schedule(); }
       function prev() { idx = (idx-1+slides.length) % slides.length; render(); schedule(); }
-      function close() { overlay.classList.remove('open'); clearTimeout(timer); }
+      function close() { overlay.classList.remove('open'); clearTimeout(timer); G.music.stopBgm(); }
       $('memPlay').onclick = () => {
         buildSlides();
         if (slides.length <= 2) return G.toast('先添加几段回忆，再来播放动画吧');
         idx = 0; paused = false; $('storyPause').textContent = '⏸ 暂停';
-        overlay.classList.add('open'); render(); schedule();
+        overlay.classList.add('open'); render(); schedule(); syncMusic();
       };
       $('storyClose').onclick = close;
       $('storyNext').onclick = next;
       $('storyPrev').onclick = prev;
-      $('storyPause').onclick = () => { paused = !paused; $('storyPause').textContent = paused ? '▶ 继续' : '⏸ 暂停'; schedule(); };
+      if ($('storyMusic')) $('storyMusic').onclick = () => { musicWanted = !musicWanted; syncMusic(); };
+      $('storyPause').onclick = () => {
+        paused = !paused; $('storyPause').textContent = paused ? '▶ 继续' : '⏸ 暂停';
+        schedule(); syncMusic();
+      };
       overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
       document.addEventListener('keydown', e => {
         if (!overlay.classList.contains('open')) return;
@@ -640,22 +728,28 @@
         G.readImage(f, 1100).then(openWith).catch(err => G.toast(err.message));
         e.target.value = '';
       });
-      $('saveDoodle').onclick = () => {
+      $('saveDoodle').onclick = async () => {
         if (!baseImg) return;
-        items.push({ id: G.uid(), src: canvas.toDataURL('image/jpeg', .86), cap: $('doodleCaption').value.trim(), time: Date.now() });
-        if (!save()) { items.pop(); return; }
+        const ref = await G.media.save(canvas.toDataURL('image/jpeg', .84));
+        items.push({ id: G.uid(), src: ref, cap: $('doodleCaption').value.trim(), time: Date.now() });
+        if (!save()) { items.pop(); await G.media.del(ref); return; }
         $('editor').classList.remove('open'); $('doodleCaption').value = ''; render(); G.toast('贴到墙上啦 ✏️');
       };
       function render() {
         const grid = $('wallGrid');
         if (!items.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1">墙上还空着，传一张照片开始涂鸦吧 ✏️</div>'; return; }
         grid.innerHTML = items.map(it => '<div class="doodle-card" style="transform:rotate(' + ((Math.random()*4-2).toFixed(1)) + 'deg)">' +
-          '<button class="dc-del" data-del="' + it.id + '">×</button><img src="' + it.src + '" data-zoom="' + it.id + '" alt="涂鸦照片">' +
+          '<button class="dc-del" data-del="' + it.id + '">×</button><img src="' + G.media.url(it.src) + '" data-zoom="' + it.id + '" alt="涂鸦照片">' +
           (it.cap ? '<div class="dc-cap">' + G.esc(it.cap) + '</div>' : '') + '</div>').join('');
       }
       $('wallGrid').addEventListener('click', e => {
-        if (e.target.dataset.del) { items = items.filter(x => x.id !== e.target.dataset.del); save(); render(); return; }
-        if (e.target.dataset.zoom) { const it = items.find(x => x.id === e.target.dataset.zoom); if (it) { $('modalImg').src = it.src; $('modal').classList.add('open'); } }
+        if (e.target.dataset.del) {
+          const gone = items.find(x => x.id === e.target.dataset.del);
+          items = items.filter(x => x.id !== e.target.dataset.del); save(); render();
+          if (gone && gone.src) G.media.del(gone.src);
+          return;
+        }
+        if (e.target.dataset.zoom) { const it = items.find(x => x.id === e.target.dataset.zoom); if (it) { $('modalImg').src = G.media.url(it.src); $('modal').classList.add('open'); } }
       });
       render();
     })();
@@ -718,8 +812,13 @@
           $('spinBtn').disabled = true; $('drawBtn').disabled = true; return;
         }
         $('spinBtn').disabled = false; $('drawBtn').disabled = false;
-        $('wheelHint').textContent = '一共 ' + n + ' 个约定，转到哪个就去做哪个。';
-        const seg = 360 / n;
+        const seg = 360 / n, radius = 76;
+        const showIndex = n > 8;
+        const labelW = Math.max(40, Math.min(96, Math.round(2 * Math.PI * radius / n * .9)));
+        const fontSize = n > 10 ? 9 : (n > 8 ? 9.5 : 10.5);
+        $('wheelHint').textContent = showIndex
+          ? '一共 ' + n + ' 个约定，扇区显示编号，转到哪个就在下面看完整内容。'
+          : '一共 ' + n + ' 个约定，转到哪个就去做哪个。';
         let stops = '';
         for (let i = 0; i < n; i++) {
           stops += COLORS[i % COLORS.length] + ' ' + (i*seg).toFixed(2) + 'deg ' + ((i+1)*seg).toFixed(2) + 'deg' + (i < n-1 ? ',' : '');
@@ -727,8 +826,11 @@
         wheel.style.background = 'conic-gradient(from 0deg, ' + stops + ')';
         wheel.innerHTML = items.map((it, i) => {
           const a = i*seg + seg/2;
-          return '<div class="wheel-label" style="transform:translate(-50%,-50%) rotate(' + a.toFixed(2) + 'deg) translateY(-76px) rotate(' + (-a).toFixed(2) + 'deg)">' +
-            G.esc(it.title) + '</div>';
+          const label = showIndex ? String(i + 1) :
+            G.esc(String(it.title || '').length > 10 ? String(it.title).slice(0, 9) + '…' : it.title);
+          return '<div class="wheel-label" style="width:' + labelW + 'px;font-size:' + fontSize +
+            'px;transform:translate(-50%,-50%) rotate(' + a.toFixed(2) + 'deg) translateY(-' + radius +
+            'px) rotate(' + (-a).toFixed(2) + 'deg)">' + label + '</div>';
         }).join('');
       }
       function showResult(idx) {
@@ -923,40 +1025,10 @@
     /* ---------- 点歌台 ---------- */
     (function music() {
       if (!$('songSelect')) return;
-      const MELODIES = {
-        birthday: { name:'生日快乐歌', by:'传统旋律', notes:[[392,.5],[392,.5],[440,1],[392,1],[523,1],[494,2],[392,.5],[392,.5],[440,1],[392,1],[587,1],[523,2],[392,.5],[392,.5],[784,1],[659,1],[523,1],[494,1],[440,2],[698,.5],[698,.5],[659,1],[523,1],[587,1],[523,2]] },
-        twinkle: { name:'小星星', by:'莫扎特', notes:[[523,.5],[523,.5],[784,.5],[784,.5],[880,.5],[880,.5],[784,1],[698,.5],[698,.5],[659,.5],[659,.5],[587,.5],[587,.5],[523,1]] },
-        ode: { name:'欢乐颂', by:'贝多芬', notes:[[392,1],[392,1],[440,1],[494,1],[494,1],[440,1],[392,1],[349,1],[330,1],[330,1],[349,1],[392,1],[392,1.5],[349,.5],[349,2]] },
-        canon: { name:'卡农片段', by:'帕赫贝尔', notes:[[494,.75],[370,.25],[440,.5],[494,.5],[587,1],[494,1],[370,.5],[440,.5],[494,.5],[587,.5],[659,1],[587,.5],[494,.5]] },
-        chiptune: { name:'专属小旋律', by:'为你生成', notes:[[523,.25],[659,.25],[784,.25],[1047,.5],[988,.25],[784,.25],[880,.5],[659,.25],[698,.25],[784,.5],[1047,.75],[0,.25],[880,.5],[784,.5],[659,1]] }
-      };
-      let list = G.LS.get('songs', []), audioCtx = null;
+      const MELODIES = G.music.MELODIES;
+      let list = G.LS.get('songs', []);
       $('songSelect').innerHTML = Object.entries(MELODIES).map(([k,v]) => '<option value="' + k + '">' + v.name + ' · ' + v.by + '</option>').join('');
       const save = () => G.LS.set('songs', list);
-
-      function play(key, el) {
-        try {
-          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          const notes = MELODIES[key] ? MELODIES[key].notes : MELODIES.chiptune.notes;
-          let t = audioCtx.currentTime + 0.06;
-          notes.forEach(([freq, dur]) => {
-            if (freq) {
-              const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-              o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
-              g.gain.setValueAtTime(0.0001, t);
-              g.gain.exponentialRampToValueAtTime(0.13, t + 0.02);
-              g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.92);
-              o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + dur);
-            }
-            t += dur;
-          });
-          document.querySelectorAll('.song').forEach(s => s.classList.remove('playing'));
-          if (el) el.classList.add('playing');
-          $('nowPlaying').textContent = '♪ 正在播放：' + (el ? el.querySelector('b').textContent : '小旋律');
-          setTimeout(() => { document.querySelectorAll('.song').forEach(s => s.classList.remove('playing')); }, (t - audioCtx.currentTime) * 1000);
-        } catch (e) { G.toast('浏览器暂时不让播放呢'); }
-      }
       function render() {
         const box = $('playlist');
         if (!list.length) { box.innerHTML = '<div class="empty">还没有人点歌 ♪</div>'; return; }
@@ -969,11 +1041,11 @@
         const name = $('songName').value.trim() || MELODIES[key].name;
         list.push({ id: G.uid(), name, dedicate: $('dedicate').value.trim(), key, time: Date.now() });
         save(); render(); $('songName').value = ''; $('dedicate').value = '';
-        G.toast('点歌成功 ♪'); play(key, null);
+        G.toast('点歌成功 ♪'); G.music.play(key, null);
       };
       $('playlist').addEventListener('click', e => {
         const row = e.target.closest('.song'); if (!row) return;
-        const s = list.find(x => x.id === row.dataset.id); if (s) play(s.key, row);
+        const s = list.find(x => x.id === row.dataset.id); if (s) G.music.play(s.key, row);
       });
       render();
     })();
@@ -981,5 +1053,5 @@
     /* 放大弹窗关闭 */
     const modal = $('modal');
     if (modal) modal.addEventListener('click', () => modal.classList.remove('open'));
-  });
+  }));
 })(window.Gift);

@@ -19,8 +19,7 @@
       <button data-go="calendar"><span class="ico">📅</span>她的年历</button>
       <button data-go="childhood"><span class="ico">🌱</span>童年相册回忆录</button>
       <button data-go="filter"><span class="ico">🖼️</span>滤镜工坊</button>
-      <button data-go="doodle"><span class="ico">✏️</span>涂鸦照片墙</button>
-      <button data-go="blessings"><span class="ico">💬</span>朋友的留言区</button>
+      <button data-go="doodle"><span class="ico">✏️</span>涂鸦墙</button>
       <button data-go="promise"><span class="ico">🤝</span>我们的约定</button>
       <button data-go="booth"><span class="ico">☎️</span>空间手机站</button>
       <button data-go="letters"><span class="ico">💌</span>时光信</button>
@@ -44,8 +43,7 @@
         <button class="quick" data-go="calendar"><span class="qi">📅</span><b>十二个月年历</b><small>每月一张她的照片，配一句暖心话，四季换色</small></button>
         <button class="quick" data-go="childhood"><span class="qi">🌱</span><b>童年相册回忆录</b><small>沿着时间线，看看她是怎么长成今天的样子</small></button>
         <button class="quick" data-go="filter"><span class="qi">🖼️</span><b>滤镜工坊</b><small>上传照片，调出复古胶片与像素风，保存下来</small></button>
-        <button class="quick" data-go="doodle"><span class="qi">✏️</span><b>涂鸦照片墙</b><small>在照片上涂画、写字，贴满整面墙</small></button>
-        <button class="quick" data-go="blessings"><span class="qi">💬</span><b>朋友的留言区</b><small>把大家祝福贴满一间暖暖的小屋</small></button>
+        <button class="quick" data-go="doodle"><span class="qi">✏️</span><b>涂鸦墙</b><small>上栏贴照片涂鸦，下栏收朋友的留言</small></button>
         <button class="quick" data-go="promise"><span class="qi">🤝</span><b>我们的约定</b><small>装进漂流瓶；无聊时转盘抽一个一起做</small></button>
         <button class="quick" data-go="booth"><span class="qi">☎️</span><b>空间手机站</b><small>说话、写字、哼一段歌，发往外太空</small></button>
         <button class="quick" data-go="letters"><span class="qi">💌</span><b>定时可见的信</b><small>写给她未来某一天的信，时间到了才拆得开</small></button>
@@ -63,6 +61,17 @@
           <button class="btn" id="cfg-save">保存</button>
         </div>
       </div>
+      <div class="card storage-card" style="margin-top:16px">
+        <h3>存储空间与备份</h3>
+        <p class="sub">文字存本地，照片已改存到浏览器的媒体库（容量大得多）。这里可以看看用量，也可以导出备份留一份。</p>
+        <div class="storage-line"><span>已用 <b id="storageUsed">— MB / 约 5 MB</b></span>
+          <div class="storage-track"><div class="storage-fill" id="storageBar"></div></div></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn ghost sm" id="storageExport">导出备份 ↓</button>
+          <button class="btn ghost sm" id="storageImport">导入备份 ↑</button>
+          <input type="file" id="storageImportFile" accept="application/json,.json" hidden>
+        </div>
+      </div>
     </section>
 
     <!-- ============ 年历 ============ -->
@@ -71,7 +80,7 @@
       <div class="card cal-entry">
         <div>
           <h3>一本可以打印的年历</h3>
-          <p class="sub">在年历页面里，逐月上传照片、编辑语录、切换年份（默认 2027）。点"打印 / 存为 PDF"，每个月会单独占一页，印出来就是一本实体年历。</p>
+          <p class="sub">在年历页面里，逐月上传照片、编辑语录、切换年份（默认跟着生日倒计时走）。点"生成 / 保存 PDF"，还能选一页 1 个月或一页 12 个月。</p>
           <div class="row"><a class="btn" href="calendar.html" target="_blank">打开年历 →</a><span class="hint">新标签页打开，方便对照着上传</span></div>
         </div>
         <div class="cal-preview" id="calPreview"></div>
@@ -87,7 +96,7 @@
       </div>
       <div class="grid2">
         <div class="card">
-          <h3>添加一段回忆</h3><p class="sub">按时间从前往后添加，故事会按顺序排好。</p>
+          <h3>添加一段回忆</h3><p class="sub">顺序随便写：填了「7 岁」「2013 年」会自动按时间排好。</p>
           <label class="field"><span>几岁 / 哪一年</span><input type="text" id="memAge" placeholder="例如：7 岁 · 2013 年"></label>
           <label class="field"><span>这一页的标题</span><input type="text" id="memTitle" placeholder="例如：第一次骑自行车"></label>
           <label class="field"><span>当时的故事</span><textarea id="memText" rows="4" placeholder="那天发生了什么？记得什么味道、什么声音？"></textarea></label>
@@ -222,41 +231,42 @@
       </div>
     </section>
 
-    <!-- ============ 涂鸦照片墙 ============ -->
+    <!-- ============ 涂鸦墙：上栏照片 / 下栏留言 ============ -->
     <section class="section" id="sec-doodle">
-      <div class="sec-head"><div class="eyebrow">04 · DOODLE WALL</div><h2>涂鸦照片墙</h2><p>上传照片，在上面画画、加文字：箭头、爱心、歪歪扭扭的一句话。文字可以直接拖动位置，画完贴到墙上。</p></div>
-      <div class="row" style="margin-bottom:14px">
-        <label class="btn" for="wallFile">＋ 上传照片来涂鸦</label><input type="file" id="wallFile" accept="image/*" hidden>
-        <span class="hint">点击墙上的照片可以放大查看</span>
-      </div>
-      <div class="wall"><div class="wall-grid" id="wallGrid"></div></div>
-    </section>
-
-    <!-- ============ 朋友的留言区 ============ -->
-    <section class="section" id="sec-blessings">
-      <div class="sec-head"><div class="eyebrow">05 · BLESSING ROOM</div><h2>朋友的留言区</h2><p>一句话也行，一小段话也行。把大家的祝福贴满这间小屋，让她一进来就被暖到。</p></div>
-      <div class="bless-layout">
-        <div class="card">
-          <h3>留一句祝福</h3><p class="sub">挑一种颜色，把想说的话贴在墙上。</p>
-          <label class="field"><span>你是谁</span><input type="text" id="blesFrom" placeholder="例如：你的同桌 / 老张"></label>
-          <label class="field"><span>想说的话</span><textarea id="blesText" rows="6" placeholder="祝你生日快乐，愿你…"></textarea></label>
-          <label class="field"><span>便签颜色</span><select id="blesMood">
-            <option value="coral">暖暖的珊瑚</option><option value="amber">阳光的橘黄</option>
-            <option value="sage">清新的草绿</option><option value="blue">安静的蓝</option><option value="lav">梦幻的紫</option>
-          </select></label>
-          <button class="btn" id="blesAdd">贴到小屋 💬</button>
+      <div class="sec-head"><div class="eyebrow">04 · DOODLE WALL</div><h2>涂鸦墙</h2><p>上栏贴照片、涂画写字；下栏收朋友的留言与祝福。照片和留言都留在这一面墙上。</p></div>
+      <div class="wall-panel">
+        <div class="wall-panel-head"><h3>上栏 · 照片涂鸦墙</h3><p class="sub">上传照片，在上面画画、加文字：箭头、爱心、歪歪扭扭的一句话。文字可以直接拖动位置，画完贴到墙上。</p></div>
+        <div class="row" style="margin-bottom:14px">
+          <label class="btn" for="wallFile">＋ 上传照片来涂鸦</label><input type="file" id="wallFile" accept="image/*" hidden>
+          <span class="hint">点击墙上的照片可以放大查看</span>
         </div>
-        <div class="card">
-          <h3>祝福小屋 <span id="blesCount" style="font-size:12px;color:var(--muted);font-family:var(--sans)"></span></h3>
-          <p class="sub">每一张便签都是一个人认真写下的话。</p>
-          <div class="bless-wall" id="blesWall"></div>
+        <div class="wall"><div class="wall-grid" id="wallGrid"></div></div>
+      </div>
+      <div class="wall-panel wall-panel-msg">
+        <div class="wall-panel-head"><h3>下栏 · 朋友的留言</h3><p class="sub">一句话也行，一小段话也行。挑一种便签颜色，把祝福贴满这面墙。</p></div>
+        <div class="bless-layout">
+          <div class="card">
+            <h3>留一句祝福</h3><p class="sub">把想说的话写下来。</p>
+            <label class="field"><span>你是谁</span><input type="text" id="blesFrom" placeholder="例如：你的同桌 / 老张"></label>
+            <label class="field"><span>想说的话</span><textarea id="blesText" rows="6" placeholder="祝你生日快乐，愿你…"></textarea></label>
+            <label class="field"><span>便签颜色</span><select id="blesMood">
+              <option value="coral">暖暖的珊瑚</option><option value="amber">阳光的橘黄</option>
+              <option value="sage">清新的草绿</option><option value="blue">安静的蓝</option><option value="lav">梦幻的紫</option>
+            </select></label>
+            <button class="btn" id="blesAdd">贴到墙上 💬</button>
+          </div>
+          <div class="card">
+            <h3>祝福便签 <span id="blesCount" style="font-size:12px;color:var(--muted);font-family:var(--sans)"></span></h3>
+            <p class="sub">每一张便签都是一个人认真写下的话。</p>
+            <div class="bless-wall" id="blesWall"></div>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- ============ 我们的约定 ============ -->
     <section class="section" id="sec-promise">
-      <div class="sec-head"><div class="eyebrow">06 · OUR PROMISES</div><h2>我们的约定</h2><p>想一起去完成的事，装进漂流瓶。无聊的时候，转个转盘或抽支签，让命运挑一件今天就去做的挑战。</p></div>
+      <div class="sec-head"><div class="eyebrow">05 · OUR PROMISES</div><h2>我们的约定</h2><p>想一起去完成的事，装进漂流瓶。无聊的时候，转个转盘或抽支签，让命运挑一件今天就去做的挑战。</p></div>
       <div class="promise-top">
         <div class="card wheel-card">
           <h3>今天做点什么？</h3><p class="sub" id="wheelHint">先装几个漂流瓶，再来转转盘。</p>
@@ -286,7 +296,7 @@
 
     <!-- ============ 手机站 ============ -->
     <section class="section" id="sec-booth">
-      <div class="sec-head"><div class="eyebrow">07 · SPACE PHONE</div><h2>空间手机站</h2><p>说话、写字，或者哼一段歌——它们都会变成从外太空发来的消息，留在这里。</p></div>
+      <div class="sec-head"><div class="eyebrow">06 · SPACE PHONE</div><h2>空间手机站</h2><p>说话、写字，或者哼一段歌——它们都会变成从外太空发来的消息，留在这里。</p></div>
       <div class="booth">
         <div class="phone">
           <div class="notch"></div>
@@ -312,7 +322,7 @@
 
     <!-- ============ 时光信 ============ -->
     <section class="section" id="sec-letters">
-      <div class="sec-head"><div class="eyebrow">08 · TIME LETTERS</div><h2>只有那天才看得见的信</h2><p>写一封信，选一个时间。在那之前，它只是一只封好的信封；时间一到，才会自动拆开。</p></div>
+      <div class="sec-head"><div class="eyebrow">07 · TIME LETTERS</div><h2>只有那天才看得见的信</h2><p>写一封信，选一个时间。在那之前，它只是一只封好的信封；时间一到，才会自动拆开。</p></div>
       <div class="grid2">
         <div class="card">
           <h3>写一封未来的信</h3><p class="sub">小提示：时间以这台设备的系统时钟为准。</p>
@@ -327,7 +337,7 @@
 
     <!-- ============ 点歌台 ============ -->
     <section class="section" id="sec-music">
-      <div class="sec-head"><div class="eyebrow">09 · MUSIC BOX</div><h2>点歌台</h2><p>选一首歌，写一句想说的话。点播放，就用一段小旋律替你把歌唱出来。</p></div>
+      <div class="sec-head"><div class="eyebrow">08 · MUSIC BOX</div><h2>点歌台</h2><p>选一首歌，写一句想说的话。点播放，就用一段小旋律替你把歌唱出来。</p></div>
       <div class="grid2">
         <div class="card">
           <h3>点一首歌</h3><p class="sub">内置几段可直接播放的小旋律；也可以填任意歌名，配上一段专属旋律。</p>
@@ -388,6 +398,7 @@
   <div class="story-controls">
     <button id="storyPrev">← 上一页</button>
     <button id="storyPause">⏸ 暂停</button>
+    <button id="storyMusic">♪ 音乐开</button>
     <button id="storyNext">下一页 →</button>
     <span id="storyCount"></span>
   </div>

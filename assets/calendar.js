@@ -24,8 +24,8 @@
   const WD = ['一','二','三','四','五','六','日'];
   const PW = 1654, PH = 2339; /* A4 @ 200dpi */
 
-  document.addEventListener('DOMContentLoaded', () => {
-    let year = Number(G.LS.get('calYear', 2027));
+  document.addEventListener('DOMContentLoaded', () => G.media.ready.then(() => {
+    let year = Number(G.LS.get('calYear', G.defaultYear()));
     let data = G.LS.get('calendar', {});
     let printMode = G.LS.get('printMode', 'month');
     let borderStyle = G.LS.get('borderStyle', 'round');
@@ -43,7 +43,7 @@
     $('calName').textContent = G.cfg.name || '亲爱的你';
 
     function key(m) { return year + '-' + m; }
-    function save() { G.LS.set('calendar', data); }
+    function save() { return G.LS.set('calendar', data); }
     function dims(src) {
       return new Promise(res => { const im = new Image(); im.onload = () => res([im.width, im.height]); im.onerror = () => res([4, 3]); im.src = src; });
     }
@@ -95,7 +95,7 @@
     function applyStyle() {
       document.body.classList.toggle('bg-custom', bgStyle !== 'cream');
       document.body.classList.toggle('border-square', borderStyle === 'square');
-      const src = bgStyle === 'custom' ? customBg : presetBg[bgStyle];
+      const src = bgStyle === 'custom' ? G.media.url(customBg) : presetBg[bgStyle];
       document.body.style.setProperty('--custom-bg', src ? 'url(' + src + ')' : 'none');
       document.body.style.setProperty('--bg-size', (bgStyle === 'grid' || bgStyle === 'paper') ? '200px 200px' : 'cover');
     }
@@ -127,7 +127,7 @@
           '<div class="mc-deco">' + DECO[m-1] + '</div>' +
           '<div class="mh"><b>' + m + ' 月</b><span>' + EN[m-1] + '</span></div>' +
           '<label class="photo-box"' + boxStyle + ' title="点击替换照片">' +
-            (d.src ? '<img src="' + d.src + '" alt="' + m + '月的照片" style="' + transformCSS(d) + '">' :
+            (d.src ? '<img src="' + G.media.url(d.src) + '" alt="' + m + '月的照片" style="' + transformCSS(d) + '">' :
               '<div class="ph"><b>📷</b>点这里放上她的照片</div>') +
             '<span class="change">更换照片 ✎</span>' +
             (d.src ? '<span class="adjust" data-adjust="' + m + '">↔ 调整</span>' : '') +
@@ -176,8 +176,8 @@
       const d = data[key(m)]; if (!d || !d.src) return;
       edit = { m, src: d.src, iw: d.iw || 0, ih: d.ih || 0, frame: d.frame || 'auto',
         zoom: d.zoom == null ? 1 : d.zoom, x: d.x || 0, y: d.y || 0 };
-      peImg.src = d.src;
-      dims(d.src).then(wh => {
+      peImg.src = G.media.url(d.src);
+      dims(G.media.url(d.src)).then(wh => {
         if (!edit || edit.src !== d.src) return;
         edit.iw = wh[0]; edit.ih = wh[1];
         if (d.zoom == null) edit.zoom = coverZoom(wh[0], wh[1], ratioOf(edit.frame, wh[0], wh[1]));
@@ -221,9 +221,12 @@
     $('peReset').onclick = () => { if (!edit) return; edit.zoom = 1; edit.x = 0; edit.y = 0; paintPreview(); };
     $('peRemove').onclick = () => {
       if (!edit) return;
-      const k = key(edit.m), d = Object.assign({}, data[k]);
+      const k = key(edit.m), d = Object.assign({}, data[k]), ref = d.src;
       delete d.src; delete d.iw; delete d.ih; delete d.frame; delete d.zoom; delete d.x; delete d.y;
-      data[k] = d; save(); closeEditor(); render(); G.toast('照片已移除');
+      data[k] = d; save(); closeEditor(); render();
+      if (ref) G.media.del(ref);
+      window.dispatchEvent(new Event('gift:storage'));
+      G.toast('照片已移除');
     };
     $('peCancel').onclick = closeEditor;
     window.addEventListener('resize', () => { if (edit) paintPreview(); });
@@ -233,11 +236,16 @@
     $('monthGrid').addEventListener('change', e => {
       if (!e.target.matches('input[type=file]')) return;
       const f = e.target.files[0], m = e.target.dataset.month; if (!f) return;
-      G.readImage(f, 1400).then(async src => {
+      G.readImage(f, 1000).then(async src => {
         const wh = await dims(src);
-        data[key(m)] = Object.assign({}, data[key(m)], { src, iw: wh[0], ih: wh[1], frame: 'auto',
+        const old = data[key(m)] || {};
+        const ref = await G.media.save(src);
+        if (old.src && old.src !== ref) await G.media.del(old.src);
+        data[key(m)] = Object.assign({}, old, { src: ref, iw: wh[0], ih: wh[1], frame: 'auto',
           zoom: coverZoom(wh[0], wh[1], ratioOf('auto', wh[0], wh[1])), x: 0, y: 0 });
-        save(); render(); G.toast(m + '月的照片换好啦，可以点「调整」换相框 ♡');
+        if (!save()) return;
+        window.dispatchEvent(new Event('gift:storage'));
+        render(); G.toast(m + '月的照片换好啦，可以点「调整」换相框 ♡');
       }).catch(err => G.toast(err.message));
     });
     $('monthGrid').addEventListener('blur', e => {
@@ -263,7 +271,8 @@
       if (cur) lines.push(cur);
       return lines;
     }
-    function loadSrc(src) {
+    function loadSrc(ref) {
+      const src = G.media.url(ref);
       if (!src) return Promise.resolve(null);
       return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
     }
@@ -619,8 +628,10 @@
     });
     $('bgFile').addEventListener('change', e => {
       const f = e.target.files[0]; if (!f) return;
-      G.readImage(f, 1600).then(src => {
-        customBg = src; bgStyle = 'custom';
+      G.readImage(f, 1100).then(async src => {
+        const old = customBg;
+        customBg = await G.media.save(src); bgStyle = 'custom';
+        if (old && old !== customBg) await G.media.del(old);
         G.LS.set('customBg', customBg); G.LS.set('bgStyle', bgStyle);
         $('bgStyle').value = 'custom'; applyStyle(); G.toast('底图换好啦');
       }).catch(err => G.toast(err.message));
@@ -632,5 +643,5 @@
     $('pdfBtn').addEventListener('click', exportPDF);
     $('printBtn').addEventListener('click', () => window.print());
     render();
-  });
+  }));
 })(window.Gift);
