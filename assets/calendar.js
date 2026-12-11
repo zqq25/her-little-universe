@@ -36,10 +36,7 @@
     $('bgStyle').value = bgStyle;
     document.body.classList.toggle('print-year', printMode === 'year');
     const sel = $('yearSelect');
-    for (let y = year - 2; y <= year + 4; y++) {
-      const o = document.createElement('option'); o.value = y; o.textContent = y + ' 年';
-      if (y === year) o.selected = true; sel.appendChild(o);
-    }
+    sel.value = year;
     $('calName').textContent = G.cfg.name || '亲爱的你';
 
     function key(m) { return year + '-' + m; }
@@ -612,7 +609,16 @@
     }
 
     /* ---------- 设置 ---------- */
-    sel.addEventListener('change', () => { year = Number(sel.value); G.LS.set('calYear', year); render(); });
+    function applyYear() {
+      const v = Number(sel.value);
+      if (!Number.isInteger(v) || v < 1900 || v > 2100) {
+        sel.value = year; G.toast('请输入 1900–2100 之间的年份'); return;
+      }
+      year = v; sel.value = year; G.LS.set('calYear', year); render();
+      G.toast('切到 ' + year + ' 年啦');
+    }
+    sel.addEventListener('change', applyYear);
+    sel.addEventListener('keydown', e => { if (e.key === 'Enter') applyYear(); });
     $('printMode').addEventListener('change', e => {
       printMode = e.target.value; G.LS.set('printMode', printMode);
       document.body.classList.toggle('print-year', printMode === 'year');

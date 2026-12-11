@@ -21,9 +21,7 @@
       <button data-go="filter"><span class="ico">🖼️</span>滤镜工坊</button>
       <button data-go="doodle"><span class="ico">✏️</span>涂鸦墙</button>
       <button data-go="promise"><span class="ico">🤝</span>我们的约定</button>
-      <button data-go="booth"><span class="ico">☎️</span>空间手机站</button>
-      <button data-go="letters"><span class="ico">💌</span>时光信</button>
-      <button data-go="music"><span class="ico">🎵</span>点歌台</button>
+      <button data-go="music"><span class="ico">🎵</span>想把我唱给你听</button>
     </nav>
     <div class="side-foot">每一格都是悄悄话。<br>这里的照片与文字只保存在<b>这台设备</b>上，<br>记得备份哦 ♡</div>
   </aside>
@@ -45,9 +43,7 @@
         <button class="quick" data-go="filter"><span class="qi">🖼️</span><b>滤镜工坊</b><small>上传照片，调出复古胶片与像素风，保存下来</small></button>
         <button class="quick" data-go="doodle"><span class="qi">✏️</span><b>涂鸦墙</b><small>上栏贴照片涂鸦，下栏收朋友的留言</small></button>
         <button class="quick" data-go="promise"><span class="qi">🤝</span><b>我们的约定</b><small>装进漂流瓶；无聊时转盘抽一个一起做</small></button>
-        <button class="quick" data-go="booth"><span class="qi">☎️</span><b>空间手机站</b><small>说话、写字、哼一段歌，发往外太空</small></button>
-        <button class="quick" data-go="letters"><span class="qi">💌</span><b>定时可见的信</b><small>写给她未来某一天的信，时间到了才拆得开</small></button>
-        <button class="quick" data-go="music"><span class="qi">🎵</span><b>点歌台</b><small>点一首歌，留一句话，唱片转起来</small></button>
+        <button class="quick" data-go="music"><span class="qi">🎵</span><b>想把我唱给你听</b><small>上栏发来外太空的消息，中栏写未来的信，下栏点一首歌</small></button>
         <button class="quick" data-go="home"><span class="qi">⚙️</span><b>改个名字</b><small>把她的昵称和生日写进礼物里</small></button>
       </div>
 
@@ -235,7 +231,7 @@
     <section class="section" id="sec-doodle">
       <div class="sec-head"><div class="eyebrow">04 · DOODLE WALL</div><h2>涂鸦墙</h2><p>上栏贴照片、涂画写字；下栏收朋友的留言与祝福。照片和留言都留在这一面墙上。</p></div>
       <div class="wall-panel">
-        <div class="wall-panel-head"><h3>上栏 · 照片涂鸦墙</h3><p class="sub">上传照片，在上面画画、加文字：箭头、爱心、歪歪扭扭的一句话。文字可以直接拖动位置，画完贴到墙上。</p></div>
+        <div class="wall-panel-head"><h3>照片栏</h3><p class="sub">上传照片，在上面画画、加文字：箭头、爱心、歪歪扭扭的一句话。文字可以直接拖动位置，画完贴到墙上。</p></div>
         <div class="row" style="margin-bottom:14px">
           <label class="btn" for="wallFile">＋ 上传照片来涂鸦</label><input type="file" id="wallFile" accept="image/*" hidden>
           <span class="hint">点击墙上的照片可以放大查看</span>
@@ -243,7 +239,7 @@
         <div class="wall"><div class="wall-grid" id="wallGrid"></div></div>
       </div>
       <div class="wall-panel wall-panel-msg">
-        <div class="wall-panel-head"><h3>下栏 · 朋友的留言</h3><p class="sub">一句话也行，一小段话也行。挑一种便签颜色，把祝福贴满这面墙。</p></div>
+        <div class="wall-panel-head"><h3>留言区</h3><p class="sub">一句话也行，一小段话也行。挑一种便签颜色，把祝福贴满这面墙。</p></div>
         <div class="bless-layout">
           <div class="card">
             <h3>留一句祝福</h3><p class="sub">把想说的话写下来。</p>
@@ -294,61 +290,63 @@
       </div>
     </section>
 
-    <!-- ============ 手机站 ============ -->
-    <section class="section" id="sec-booth">
-      <div class="sec-head"><div class="eyebrow">06 · SPACE PHONE</div><h2>空间手机站</h2><p>说话、写字，或者哼一段歌——它们都会变成从外太空发来的消息，留在这里。</p></div>
-      <div class="booth">
-        <div class="phone">
-          <div class="notch"></div>
-          <div class="screen">
-            <h4>✦ DEEP SPACE LINE</h4>
-            <div class="orb" id="boothOrb"></div>
-            <div class="tiny" id="boothStatus">信号已连接<br>等待你的消息…</div>
-          </div>
-        </div>
-        <div class="card">
-          <h3>今天想用哪种方式？</h3><p class="sub">录音会保存在这台设备的浏览器里，点一下就能播放。</p>
-          <div class="mode-tabs">
-            <button class="active" data-mode="speak">🎙 说话</button>
-            <button data-mode="hum">🎵 哼歌</button>
-            <button data-mode="write">✍️ 写字</button>
-          </div>
-          <div id="modePanel"></div>
-          <div class="hint" style="margin-top:14px">收到的消息 ↓</div>
-          <div class="msg-list" id="msgList"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ 时光信 ============ -->
-    <section class="section" id="sec-letters">
-      <div class="sec-head"><div class="eyebrow">07 · TIME LETTERS</div><h2>只有那天才看得见的信</h2><p>写一封信，选一个时间。在那之前，它只是一只封好的信封；时间一到，才会自动拆开。</p></div>
-      <div class="grid2">
-        <div class="card">
-          <h3>写一封未来的信</h3><p class="sub">小提示：时间以这台设备的系统时钟为准。</p>
-          <label class="field"><span>信封标题</span><input type="text" id="letterTitle" placeholder="例如：二十岁那天的你"></label>
-          <label class="field"><span>想说的话</span><textarea id="letterBody" rows="6" placeholder="亲爱的你…"></textarea></label>
-          <label class="field"><span>什么时候才能看见</span><input type="datetime-local" id="letterTime"></label>
-          <button class="btn" id="letterAdd">封好这封信 💌</button>
-        </div>
-        <div class="card"><h3>信箱</h3><p class="sub">等待开封的信会显示倒计时。</p><div id="letterList" style="display:flex;flex-direction:column;gap:12px"></div></div>
-      </div>
-    </section>
-
-    <!-- ============ 点歌台 ============ -->
+    <!-- ============ 想把我唱给你听：手机站 / 时光信 / 点歌台 ============ -->
     <section class="section" id="sec-music">
-      <div class="sec-head"><div class="eyebrow">08 · MUSIC BOX</div><h2>点歌台</h2><p>选一首歌，写一句想说的话。点播放，就用一段小旋律替你把歌唱出来。</p></div>
-      <div class="grid2">
-        <div class="card">
-          <h3>点一首歌</h3><p class="sub">内置几段可直接播放的小旋律；也可以填任意歌名，配上一段专属旋律。</p>
-          <label class="field"><span>选一首内置旋律</span><select id="songSelect"></select></label>
-          <label class="field"><span>或者自己写歌名（选填，会覆盖上面的名字）</span><input type="text" id="songName" placeholder="例如：我们那天的歌"></label>
-          <label class="field"><span>点歌的话</span><input type="text" id="dedicate" placeholder="例如：希望你今天开心一整天"></label>
-          <button class="btn" id="requestBtn">加入歌单 ♪</button>
+      <div class="sec-head"><div class="eyebrow">06 · VOICE, LETTERS &amp; SONGS</div><h2>想把我唱给你听</h2><p>上面发一条外太空的消息，中间写一封未来的信，下面点一首歌。都是想对你说的话，只是换了几种模样。</p></div>
+
+      <div class="wall-panel">
+        <div class="wall-panel-head"><h3>空间手机站</h3><p class="sub">说话、写字，或者哼一段歌——它们都会变成从外太空发来的消息，留在这里。</p></div>
+        <div class="booth">
+          <div class="phone">
+            <div class="notch"></div>
+            <div class="screen">
+              <h4>✦ DEEP SPACE LINE</h4>
+              <div class="orb" id="boothOrb"></div>
+              <div class="tiny" id="boothStatus">信号已连接<br>等待你的消息…</div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>今天想用哪种方式？</h3><p class="sub">录音会保存在这台设备的浏览器里，点一下就能播放。</p>
+            <div class="mode-tabs">
+              <button class="active" data-mode="speak">🎙 说话</button>
+              <button data-mode="hum">🎵 哼歌</button>
+              <button data-mode="write">✍️ 写字</button>
+            </div>
+            <div id="modePanel"></div>
+            <div class="hint" style="margin-top:14px">收到的消息 ↓</div>
+            <div class="msg-list" id="msgList"></div>
+          </div>
         </div>
-        <div class="card">
-          <h3>今日歌单</h3><p class="sub" id="nowPlaying">还没有播放中的歌</p>
-          <div class="song-list" id="playlist"></div>
+      </div>
+
+      <div class="wall-panel">
+        <div class="wall-panel-head"><h3>时光信</h3><p class="sub">写一封信，选一个时间。在那之前，它只是一只封好的信封；时间一到，才会自动拆开。</p></div>
+        <div class="grid2">
+          <div class="card">
+            <h3>写一封未来的信</h3><p class="sub">小提示：时间以这台设备的系统时钟为准。</p>
+            <label class="field"><span>信封标题</span><input type="text" id="letterTitle" placeholder="例如：二十岁那天的你"></label>
+            <label class="field"><span>想说的话</span><textarea id="letterBody" rows="6" placeholder="亲爱的你…"></textarea></label>
+            <label class="field"><span>什么时候才能看见</span><input type="datetime-local" id="letterTime"></label>
+            <button class="btn" id="letterAdd">封好这封信 💌</button>
+          </div>
+          <div class="card"><h3>信箱</h3><p class="sub">等待开封的信会显示倒计时。</p><div id="letterList" style="display:flex;flex-direction:column;gap:12px"></div></div>
+        </div>
+      </div>
+
+      <div class="wall-panel">
+        <div class="wall-panel-head"><h3>点歌台</h3><p class="sub">选一首歌，写一句想说的话。点播放，就用一段小旋律替你把歌唱出来。</p></div>
+        <div class="grid2">
+          <div class="card">
+            <h3>点一首歌</h3><p class="sub">内置几段可直接播放的小旋律；也可以填任意歌名，配上一段专属旋律。</p>
+            <label class="field"><span>选一首内置旋律</span><select id="songSelect"></select></label>
+            <label class="field"><span>或者自己写歌名（选填，会覆盖上面的名字）</span><input type="text" id="songName" placeholder="例如：我们那天的歌"></label>
+            <label class="field"><span>点歌的话</span><input type="text" id="dedicate" placeholder="例如：希望你今天开心一整天"></label>
+            <button class="btn" id="requestBtn">加入歌单 ♪</button>
+          </div>
+          <div class="card">
+            <h3>今日歌单</h3><p class="sub" id="nowPlaying">还没有播放中的歌</p>
+            <div class="song-list" id="playlist"></div>
+          </div>
         </div>
       </div>
     </section>
